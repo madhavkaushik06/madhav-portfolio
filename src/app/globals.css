@@ -120,8 +120,8 @@ h1 span, h2 span { color:var(--pollen) }
 .job-detail { padding:0 32px 28px 20px;font-size:1rem;color:var(--second);animation:panel .32s var(--curve);transform-origin:top }
 .job-detail li+li { margin-top:8px }
 .job-detail ::marker { color:var(--pollen) }
-.skills { display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8% }
-.skills dt { color:var(--mute);font-size:1rem;margin-bottom:20px }
+.skills { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6% }
+.skills dt { color:var(--pollen);font-size:1rem;margin-bottom:20px }
 .skills dd { padding:12px 0;border-top:1px solid var(--hair) }
 .projects article { display:grid;grid-template-columns:1fr 1.5fr .8fr;gap:48px;padding:32px 0;align-items:baseline;border-top:1px solid var(--hair) }
 .projects .meta { text-align:right }
@@ -355,3 +355,83 @@ html[data-turn="gentle"]::view-transition-image-pair(root) { animation:none }
 html[data-turn="gentle"]::view-transition-old(root) { animation:fade-out .28s ease both }
 html[data-turn="gentle"]::view-transition-new(root) { animation:fade-out .28s ease reverse both }
 @keyframes fade-out { to { opacity:0 } }
+
+.text-link {
+  color:var(--pollen);
+  font-size:1rem;
+  line-height:1.5;
+  min-height:44px;
+  text-decoration:underline;
+  text-underline-offset:5px;
+  text-decoration-thickness:1px;
+  text-decoration-color:rgba(255,218,97,.5);
+}
+.text-link:hover { color:var(--paper);text-decoration-color:currentColor }
+.story .text-link { margin-top:12px }
+.projects .text-link { font-size:.9375rem;margin-top:4px }
+.subhead { font:400 clamp(2.25rem,3.2vw,3.875rem)/1.04 var(--display),serif;letter-spacing:-.028em }
+.career,.cert-heading { margin-top:clamp(44px,5vw,80px) }
+.community p { font-size:1.125rem;max-width:40em }
+.job .dates { text-align:right }
+.job .dates span { display:block }
+.job .dates:empty { display:none }
+.job .expander { grid-column:3 }
+.schools article { padding:28px 0;border-top:1px solid var(--hair) }
+.schools article:last-child { padding-bottom:0 }
+.school-head { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 20px }
+.school-head h3 { font-size:1.375rem;font-weight:500 }
+.schools p { font-size:1rem;margin-top:8px }
+.schools .honours { color:var(--pollen) }
+.schools .activities { max-width:39em;margin-top:16px }
+.schools details { margin:12px 0 0;font-size:1rem }
+.schools summary { cursor:pointer;color:var(--second);padding-block:6px;list-style:none;width:fit-content }
+.schools summary::-webkit-details-marker { display:none }
+.schools summary::before { content:"+";display:inline-block;width:1.35em;color:var(--pollen);font-weight:500 }
+.schools details[open] summary::before { content:"−" }
+.schools details[open] p { animation:panel .3s var(--curve);transform-origin:top;max-width:40em }
+.cert-heading { margin-bottom:24px }
+.credentials { list-style:none;border-bottom:1px solid var(--hair) }
+.credentials a {
+  display:grid;
+  grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) 6rem 40px;
+  gap:24px;
+  width:100%;
+  border-top:1px solid var(--hair);
+  padding-block:20px;
+}
+.cert-title { font-size:1.125rem;font-weight:500;letter-spacing:-.014em }
+.credentials .issuer { color:var(--second);font-size:1rem }
+.credentials .dates { text-align:right }
+.credentials .round { color:var(--pollen);width:40px;height:40px }
+.credentials a:is(:hover,:focus-visible) { color:var(--pollen) }
+.credentials a:is(:hover,:focus-visible) .round { transform:perspective(440px) rotateY(24deg) rotateZ(-26deg);background:var(--leaf);border-color:var(--pollen) }
+#contact p { max-width:38em }
+@media (min-width:941px) and (max-width:1130px) {
+  .navigation { padding-left:12px;gap:clamp(15px,1.95vw,23px) }
+}
+@media (max-width:940px) {
+  .career { gap:24px }
+  .credentials a { grid-template-columns:minmax(0,1fr) 6rem 40px;gap:6px 16px }
+  .credentials .issuer { grid-row:2;grid-column:1 }
+  .credentials .dates { grid-column:2;grid-row:1/3 }
+  .credentials .round { grid-column:3;grid-row:1/3 }
+  .schools article { padding-block:22px }
+}
+@media (max-width:740px), (max-aspect-ratio:4/5) and (max-width:1000px) {
+  .job .expander { grid-column:2 }
+  .job .dates { text-align:left;grid-column:1 }
+  .job .dates span { display:inline }
+  .job .dates span::before { content:" · " }
+  .school-head { flex-direction:column;gap:6px }
+  .school-head h3 { font-size:1.25rem }
+  .community p { font-size:1rem }
+  .credentials a { grid-template-columns:minmax(0,1fr) 36px;gap:3px 12px }
+  .credentials .round { grid-column:2;grid-row:1/4;width:36px;height:36px }
+  .cert-title { font-size:1.0625rem;line-height:1.35;margin-bottom:4px }
+  .credentials .issuer { font-size:.9375rem }
+  .credentials .dates { grid-column:1;grid-row:3;text-align:left;font-size:.875rem }
+}
+@media (prefers-reduced-motion:reduce) {
+  .credentials a:is(:hover,:focus-visible) .round { transform:none }
+  .schools details[open] p { animation:none }
+}

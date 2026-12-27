@@ -4,7 +4,7 @@ import { Mail, MapPin, Mouse, RotateCcw, Wind } from "lucide-react";
 import { FlipLabel, Faces } from "./Motion";
 import { bindSeeds } from "./seedScroll";
 
-export default function DandelionHero({ mailto }: { mailto: string }) {
+export default function DandelionHero({ mailto, intro }: { mailto: string; intro: string }) {
   const garden = useRef<HTMLDivElement>(null);
   const plant = useRef<HTMLDivElement>(null);
   const pivot = useRef<HTMLDivElement>(null);
@@ -65,7 +65,7 @@ export default function DandelionHero({ mailto }: { mailto: string }) {
       <div className="intro">
         <div className="location"><MapPin />Edmonton, Alberta</div>
         <h1>Madhav<br/>Kaushik<span>.</span></h1>
-        <p>I study computer science at MacEwan University and run a weed removal business called WeedOutYEG.</p>
+        <p>{intro}</p>
         <div className="actions">
           <a className="button primary" href="#projects"><Faces>View projects</Faces></a>
           <a className="button outline" href={mailto}><Faces><Mail/>Email me</Faces></a>

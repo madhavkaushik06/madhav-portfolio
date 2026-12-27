@@ -1,29 +1,39 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Plus } from "lucide-react";
 
-type Job = { role:string; meta:string; points:string[] };
+type Job = {
+  employer: string;
+  role: string;
+  location?: string;
+  dates?: string;
+  points: string[];
+};
 
-export default function Experience({jobs}: {jobs:Job[]}) {
-  const [opened,setOpened] = useState<number[]>([]);
+export default function Experience({ jobs }: { jobs: Job[] }) {
+  const [opened, setOpened] = useState<number[]>([]);
+  const group = useId();
   return <div className="jobs">
-    {jobs.map((job,i)=>{
-      const split = job.role.indexOf(", ");
+    {jobs.map((job, i) => {
+      const id = `${group}-${i}`;
       const expanded = opened.includes(i);
-      return <article className="job" key={job.role}>
+      return <article className="job" key={job.employer}>
         <h3>
-          <button aria-controls={"job-"+i} aria-expanded={expanded} onClick={()=>{
-            setOpened(v=>v.includes(i)? v.filter(k=>k!==i):[...v,i]);
+          <button aria-controls={id} aria-expanded={expanded} onClick={() => {
+            setOpened(v => v.includes(i) ? v.filter(k => k !== i) : [...v, i]);
           }}>
-            <span className="employer">{job.role.slice(split+2)}
-              <span className="role">{job.role.slice(0,split)}</span>
+            <span className="employer">{job.employer}
+              <span className="role">{job.role}</span>
             </span>
-            <span className="dates">{job.meta.replace("Edmonton, ","")}</span>
-            <span className="expander"><Plus /></span>
+            <span className="dates">
+              {job.dates}
+              {job.location && <span>{job.location}</span>}
+            </span>
+            <span className="expander"><Plus aria-hidden="true"/></span>
           </button>
         </h3>
-        <ul id={"job-"+i} className="job-detail" hidden={!expanded}>
-          {job.points.map(item=><li key={item}>{item}</li>)}
+        <ul id={id} className="job-detail" hidden={!expanded}>
+          {job.points.map(item => <li key={item}>{item}</li>)}
         </ul>
       </article>;
     })}

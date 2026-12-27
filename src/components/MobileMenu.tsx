@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { FlipLabel, Faces } from "./Motion";
 
 const sections = [
-  ["about","About"],["photos","Photos"],["experience","Experience"],
-  ["certs","Skills"],["projects","Projects"],["contact","Contact"]
+  ["about","About"],["experience","Experience"],["education","Education"],
+  ["certs","Skills"],["projects","Projects"],["photos","Photos"],["contact","Contact"]
 ];
 
 export function Flower() {

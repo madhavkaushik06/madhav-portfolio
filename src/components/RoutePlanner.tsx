@@ -120,11 +120,11 @@ export default function RoutePlanner() {
     add(free[Math.floor(Math.random()*free.length)]);
   }
 
-  return <article className="planner" data-arrive="">
+  return <article className="planner" id="planner" tabIndex={-1} data-arrive="">
     <div className="route-info">
       <h3>Route planner</h3>
-      <p>Which lawn should I visit next? I built this demo to try different routes using a nearest-neighbour search and 2-opt.</p>
-      <p>Tap an intersection to add a lawn. The stops are fictional.</p>
+      <p>For a day of WeedOutYEG jobs, the order of the stops can change how far I drive. This demo starts with the closest lawn, then reverses stretches of the route to save blocks.</p>
+      <p>Tap any intersection to add a lawn. All stops are fictional.</p>
       <div className="route-stats" aria-live="polite" aria-atomic="true">
         <div><strong key={version+"n"}>{stops.length}</strong> lawns</div>
         <div><strong key={version+"b"}>{cost}</strong> blocks</div>

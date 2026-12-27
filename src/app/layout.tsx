@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Motion from "@/components/Motion";
+import { profile } from "./profile";
 import "./globals.css";
 import "./dandelion.css";
 
@@ -18,13 +19,14 @@ const sans = localFont({
   display: "swap",
 });
 
-const description = "Computer science student at MacEwan University and founder of WeedOutYEG in Edmonton.";
+const title = "Madhav Kaushik | Business Operations & Computer Science";
+const { description } = profile;
 export const metadata: Metadata = {
   metadataBase: new URL(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL || "madhav-portfolio-26ud.vercel.app"}`),
-  title: "Madhav Kaushik",
+  title,
   description,
-  openGraph: {title: "Madhav Kaushik", description, type:"website", locale: "en_CA"},
-  twitter: {card:"summary_large_image"},
+  openGraph: {title, description, type:"profile", firstName:"Madhav", lastName:"Kaushik", locale: "en_CA"},
+  twitter: {card:"summary_large_image", title, description},
 };
 
 export default function RootLayout({children}: { children: React.ReactNode }) {
