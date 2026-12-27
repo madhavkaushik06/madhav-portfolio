@@ -1,82 +1,56 @@
-import { bristles, kernel } from "./dandelionScene";
+// Set up a short flight once. Only transforms and opacity change after launch.
+export function scatter(
+  parent: HTMLElement, x: number, y: number, radius = 0, returning = false
+) {
+  if (typeof parent.animate !== "function") return;
+  const bloom = radius > 0;
+  const burst = document.createElement("span");
+  burst.className = bloom ? "seed-burst bloom-burst" : "seed-burst";
+  burst.ariaHidden = "true";
+  burst.style.left = x + "px";
+  burst.style.top = y + "px";
+  const count = bloom ? (radius < 175 ? 28 : 42) : 4;
+  const up = bloom || y > innerHeight * .33 ? -1 : 1;
+  const wind = bloom ? radius * 1.7 : x > innerWidth * .72 ? -40 : 32;
 
-type Flight = {x:number;y:number;z:number;vx:number;vy:number;vz:number;phase:number;start:number;duration:number};
-const clamp=(x:number)=>Math.min(1,Math.max(0,x));
+  for (let i = 0; i < count; i++) {
+    const seed = document.createElement("i");
+    const a = i * 2.399963;
+    const depth = 1 - (i + .5) * 2 / count;
+    const r = radius * Math.sqrt(1 - depth * depth) * .86;
+    const dx = r * Math.cos(a);
+    const dy = r * Math.sin(a);
+    const size = bloom ? radius * (.48 + .21 * Math.cos(i * 13)) : 48;
+    const vx = wind + Math.cos(a) * (bloom ? radius * 1.6 : 62);
+    const vy = up * (bloom ? (1.4 + Math.sin(i) * .9) * radius : 64 + 32 * Math.sin(i));
+    const roll = -85 + 38 * Math.sin(a);
+    const start = bloom ? roll + 90 * Math.sin(a) : roll;
+    const pose = (t: number) => {
+      const fall = t * t * (bloom ? radius * .64 : 28);
+      const z = depth * (bloom ? 92 + 290 * t : 290 * t);
+      return `perspective(820px) translate3d(${dx + vx * t}px,${dy + vy * t + fall}px,${z}px) rotateZ(${start + (roll - start + 45) * t}deg) rotateY(${Math.sin(a + 3 * t) * 50}deg)`;
+    };
 
-// The camera faces the button. Some seeds float away from it and others pass
-// close to the lens. The changing angle exposes the underside of the pappus.
-export function createFlights(){
-  const canvas=document.createElement("canvas");
-  canvas.className="seed-flight";
-  canvas.setAttribute("aria-hidden","true");
-  const g=canvas.getContext("2d");
-  const active:Flight[]=[];
-  let atlas:HTMLCanvasElement[][]|undefined;
-  let frame=0;
-  let w=0,h=0;
-  function size(){
-    const scale=Math.min(window.devicePixelRatio||1,1.6);
-    w=window.innerWidth;h=window.innerHeight;
-    canvas.width=w*scale;canvas.height=h*scale;
-    g?.setTransform(scale,0,0,scale,0,0);
+    seed.style.width = size + "px";
+    seed.style.margin = -size / 2 + "px";
+    burst.append(seed);
+    const flight = seed.animate([
+      { transform: pose(0), opacity: 0 },
+      { transform: pose(.09), opacity: .98, offset: .09 },
+      { transform: pose(.6), opacity: .84, offset: .6 },
+      { transform: pose(1), opacity: 0 }
+    ], {
+      duration: bloom ? 820 + i % 6 * 65 : 490 + i * 36,
+      delay: bloom ? (1 - dx / radius) * 82 : 20 * i,
+      easing: "cubic-bezier(.16,.45,.54,1)",
+      fill: "both",
+      direction: returning ? "reverse" : "normal"
+    });
+    flight.onfinish = () => {
+      seed.remove();
+      if (!burst.childElementCount) burst.remove();
+    };
   }
-  function stop(){
-    cancelAnimationFrame(frame);
-    frame=0;
-    active.length=0;
-    canvas.remove();
-  }
-  function paint(now:number){
-    if(!g||!atlas)return;
-    if(w!==window.innerWidth||h!==window.innerHeight)size();
-    g.clearRect(0,0,w,h);
-    for(let i=active.length-1;i>=0;i--){
-      const f=active[i];
-      const t=(now-f.start)/f.duration;
-      if(t>=1){active.splice(i,1);continue}
-      if(t<0)continue;
-      const travel=1-Math.pow(1-t,2);
-      const angle=f.phase+t*4.5;
-      const depth=f.z+f.vz*travel;
-      const scale=600/(600-depth);
-      const x=f.x+scale*(travel*f.vx+Math.sin(angle)*t*12);
-      const y=f.y+scale*(f.vy*travel+48*t*t+Math.cos(angle)*t*12);
-      const roll=Math.sin(angle)*.94+f.vx*.003;
-      const tilt=Math.abs(Math.cos(angle))*.78;
-      const radius=scale*(10+6*clamp(t*5));
-      const tail=radius*2.15*Math.sqrt(1-tilt*tilt);
-      g.save();
-      g.globalAlpha=clamp(t*14)*clamp((1-t)*2.4);
-      g.translate(x,y);g.rotate(roll-Math.PI/2);
-      g.lineWidth=Math.max(.85,radius*.06);g.strokeStyle="#fbebb6";
-      g.beginPath();g.moveTo(-tail,0);g.quadraticCurveTo(-tail*.48,Math.sin(angle)*5,0,0);g.stroke();
-      kernel(g,-tail,0,0,tail*.32,radius*.116,true);
-      const tuft=atlas[Math.round(tilt*8)][depth<-70?1:0];
-      g.drawImage(tuft,-radius*1.46,-radius*1.46,radius*2.92,radius*2.92);
-      g.restore();
-    }
-    if(active.length)frame=requestAnimationFrame(paint);
-    else stop();
-  }
-  function launch(x:number,y:number,dialog:HTMLElement|null) {
-    if(!g)return;
-    if(!canvas.isConnected)size();
-    const parent=dialog??document.body;
-    if(canvas.parentElement!==parent)parent.append(canvas);
-    atlas??=Array.from({length:9},(_,i)=>bristles(i/8,i));
-    const dir=y<h*.34?1:-1;
-    const side=x>w*.75?-1:x<w*.25?1:0;
-    const now=performance.now();
-    for(let i=0;i<6;i++){
-      const angle=i*2.4;
-      active.push({
-        x,y,z:-65,vx:Math.cos(angle)*92+side*34,vy:dir*(52+60*Math.abs(Math.sin(angle))),
-        vz:[-114,214,86,-128,366,176][i],phase:angle,
-        start:now+22*i,duration:1040+72*i
-      });
-    }
-    if(active.length>24)active.splice(0,active.length-24);
-    if(!frame)frame=requestAnimationFrame(paint);
-  }
-  return {launch,stop};
+  parent.querySelector(":scope > .seed-burst")?.remove();
+  parent.append(burst);
 }

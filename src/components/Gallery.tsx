@@ -23,8 +23,8 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
     closing.current = true;
     dialog.querySelector("figure")!.animate([
       {transform:"perspective(1300px) rotateY(0) translateZ(0)",opacity:1},
-      {transform:"perspective(1300px) rotateY(-48deg) translateZ(-230px)",opacity:0}
-    ],{duration:380,easing,fill:"forwards"}).onfinish=finish;
+      {transform:"perspective(1300px) rotateY(-28deg) translateZ(-120px)",opacity:0}
+    ],{duration:180,easing,fill:"forwards"}).onfinish=finish;
   }
   useEffect(()=>{
     if(open){
@@ -55,7 +55,7 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
     <dialog ref={modal} className="viewer" aria-label="Photo viewer"
       onCancel={e=>{e.preventDefault();close();}}
       onKeyDown={e=>{
-        if(!gallery)return;
+        if(!gallery || closing.current)return;
         if(e.key==="ArrowRight")step(1);
         if(e.key==="ArrowLeft")step(-1);
       }}

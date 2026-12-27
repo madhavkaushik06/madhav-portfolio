@@ -1,110 +1,120 @@
 "use client";
 import { useEffect } from "react";
-import { initMotion, listenMotion, reduced } from "./motionPreference";
-import { createFlights } from "./seedFlight";
-import { turnController } from "./sectionTurn";
+import { scatter } from "./seedFlight";
 
-export {reduced};
 export const easing = "cubic-bezier(.22,1,.36,1)";
+export function reduced() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
 
-export function FlipLabel({children}:{children:string}) {
+export function FlipLabel({ children }: { children: string }) {
   return <span className="label-window"><span className="drum">
     <span>{children}</span><span aria-hidden="true">{children}</span>
   </span></span>;
 }
 
-export function Faces({children}:{children:React.ReactNode}) {
+export function Faces({ children }: { children: React.ReactNode }) {
   return <span className="keycap">
     <span className="face">{children}</span>
     <span className="face" aria-hidden="true">{children}</span>
   </span>;
 }
 
-function press(el:HTMLElement,x:number,y:number) {
-  const rect=el.getBoundingClientRect();
-  const px=x&&rect.width?(x-rect.left)/rect.width-.5:0;
-  const py=y&&rect.height?(y-rect.top)/rect.height-.5:0;
-  const large=rect.width>320||rect.height>120;
-  const tilt=(large?9:29)-py*(large?4:15);
-  const turn=(large?9:30)*px;
-  const rest="perspective(900px) translateZ(0px) rotateX(0deg) rotateY(0deg)";
-  el.getAnimations().filter(a=>a.id==="press").forEach(a=>a.cancel());
-  const key=el.querySelector<HTMLElement>(".keycap");
-  if(key){
-    key.getAnimations().forEach(a=>a.cancel());
-    const z=-rect.height/2;
-    key.animate([
-      {transform:`translateZ(${z}px) rotateX(0deg)`},
-      {transform:`translateZ(${z-30}px) rotateX(45deg)`,offset:.46},
-      {transform:`translateZ(${z}px) rotateX(90deg)`}
-    ],{duration:660,easing:"cubic-bezier(.37,.08,.18,1)"});
+function play(el: Element, frames: Keyframe[], duration: number) {
+  if (!el.animate) return;
+  el.getAnimations().forEach(a => { if (a.id === "motion") a.cancel(); });
+  el.animate(frames, { duration, easing, id: "motion" });
+}
+
+function press(el: HTMLElement, e: MouseEvent, calm: boolean) {
+  if (calm) {
+    play(el, [{transform:"perspective(600px) rotateX(6deg)"}, {transform:"none"}], 150);
     return;
   }
-  el.animate([
-    {transform:rest,easing},
-    {transform:`perspective(900px) translateZ(${large?-22:-54}px) rotateX(${tilt}deg) rotateY(${turn}deg)`,offset:.28,easing},
-    {transform:rest}
-  ],{duration:620,id:"press"});
-  const drum=el.querySelector<HTMLElement>(".drum");
-  drum?.getAnimations().forEach(a=>a.cancel());
-  drum?.animate([
-    {transform:"translateZ(-.8em) rotateX(0deg)"},
-    {transform:"translateZ(-.8em) rotateX(90deg)"},
-  ],{duration:600,easing:"cubic-bezier(.37,.08,.18,1)"});
-  const icon=el.querySelector<SVGElement>(".lucide");
-  icon?.animate([{transform:"perspective(200px) rotateY(-132deg)"},{transform:"perspective(200px) rotateY(0deg)"}],{duration:650,easing});
+  const key = el.querySelector(".keycap");
+  if (key) {
+    const z = -el.offsetHeight / 2;
+    play(key, [
+      { transform: `translateZ(${z}px) rotateX(0deg)` },
+      { transform: `translateZ(${z-12}px) rotateX(45deg)`, offset: .5 },
+      { transform: `translateZ(${z}px) rotateX(90deg)` }
+    ], 350);
+  } else {
+    const drum = el.querySelector(".drum");
+    if (drum) {
+      play(drum, [
+        {transform:"translateZ(-.8em) rotateX(0deg)"},
+        {transform:"translateZ(-.8em) rotateX(90deg)"}
+      ], 305);
+    } else {
+      const tilt = el.offsetWidth > 270 ? 7 : 20;
+      play(el, [
+        { transform: `perspective(800px) translateZ(-26px) rotateX(${tilt}deg)` },
+        { transform: "perspective(800px) translateZ(0) rotateX(0deg)" }
+      ], 290);
+    }
+  }
+  if (!el.matches(".actions > *, .copy, .resume, .contact-links a, .carousel button")) return;
+  const bounds = el.getBoundingClientRect();
+  scatter(el.closest("dialog") ?? document.body,
+    e.detail ? e.clientX : bounds.left + bounds.width / 2,
+    e.detail ? e.clientY : bounds.top + bounds.height / 2);
 }
 
 export default function Motion() {
-  useEffect(()=>{
-    const reset=initMotion();
-    const seeds=createFlights();
-    const nav=turnController();
-    const stop=()=>{nav.cancel();seeds.stop()};
-    const unlisten=listenMotion(stop);
-    const activate=(e:MouseEvent)=>{
-      const target=(e.target as Element).closest<HTMLElement>("button,a[href],summary");
-      if(!target||target.hasAttribute("disabled")||e.defaultPrevented||e.metaKey||e.ctrlKey||e.altKey||e.shiftKey||target.hasAttribute("data-motion-switch"))return;
-      const href=target.getAttribute("href");
-      const section=href?.startsWith("#")?document.getElementById(href.slice(1)):null;
-      if(!reduced()){
-        if(typeof target.animate==="function")press(target,e.clientX,e.clientY);
-        const b=target.getBoundingClientRect();
-        if(!section && !target.matches(".photo,.breeze,.close,.menu-trigger")){
-          seeds.launch(e.clientX||b.left+b.width/2,e.clientY||b.top+b.height/2,target.closest("dialog"));
-        }
-        if(window.scrollY<window.innerHeight*.45)window.dispatchEvent(new Event("seed-breeze"));
+  useEffect(() => {
+    const arrival = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        arrival.unobserve(entry.target);
+        if (reduced() || entry.boundingClientRect.top < 0) continue;
+        play(entry.target, [
+          { transform:"perspective(1100px) rotateX(-9deg) translate3d(0,14px,-36px)", opacity:.55 },
+          { transform:"none", opacity:1 }
+        ], 360);
       }
-      if(!href||!section)return;
+    }, { threshold: .04 });
+    document.querySelectorAll("[data-arrive]").forEach(el => arrival.observe(el));
+
+    function activate(e: MouseEvent) {
+      if (!(e.target instanceof Element) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const el = e.target.closest<HTMLElement>("button,a[href]");
+      if (!el || el.matches(":disabled,.seed-head")) return;
+      const href = el.getAttribute("href");
+      const target = href?.startsWith("#") && document.getElementById(href.slice(1));
+      const calm = reduced();
+      if (!href || !target) {
+        press(el, e, calm);
+        return;
+      }
+
+      // Move immediately, then tilt only the arriving content. No page snapshots.
       e.preventDefault();
-      const jump=()=>{
-        if(location.hash!==href)history.pushState(null,"",href);
-        section.scrollIntoView({behavior:"instant",block:"start"});
-        if(e.detail===0)section.focus({preventScroll:true});
-      };
-      if(reduced()||target.matches(".skip")){nav.cancel();jump();}
-      else nav.turn(section.getBoundingClientRect().top>=90?1:-1,jump);
-    };
-    const arrival=new IntersectionObserver(entries=>{
-      for(const entry of entries){
-        if(!entry.isIntersecting)continue;
-        const el=entry.target as HTMLElement;
-        arrival.unobserve(el);
-        if(reduced()||document.documentElement.dataset.turn||!el.animate||entry.boundingClientRect.top<0)continue;
-        el.animate([
-          {transform:"perspective(1000px) rotateX(-21deg) translate3d(0,20px,-72px)",opacity:.24},
-          {transform:"perspective(1000px) rotateX(0) translate3d(0,0,0)",opacity:1}
-        ],{duration:720,easing});
+      const sign = target.getBoundingClientRect().top > 90 ? -1 : 1;
+      if (el.closest(".mast")) press(el, e, calm);
+      if (location.hash !== href) history.pushState(null, "", href);
+      target.scrollIntoView({ behavior: "instant", block: "start" });
+      if (!e.detail || el.matches(".skip")) target.focus({ preventScroll: true });
+      if (el.matches(".skip")) return;
+
+      const section = target.id === "home" ? target.querySelector(".intro")! : target;
+      section.querySelectorAll("[data-arrive]").forEach(child => arrival.unobserve(child));
+      const offset = calm ? 0 : 26 * sign;
+      const tilt = calm ? 4 : 26;
+      for (const part of Array.from(section.children)) {
+        const top = part.getBoundingClientRect().top;
+        if (top >= innerHeight || top < -innerHeight) continue;
+        play(part, [
+          { transform: `perspective(1200px) translate3d(0,${offset}px,${calm ? 0 : -85}px) rotateX(${sign * tilt}deg)`, opacity: calm ? .85 : .45 },
+          { transform: "perspective(1200px) translate3d(0,0,0) rotateX(0deg)", opacity: 1 }
+        ], calm ? 170 : 420);
       }
-    },{rootMargin:"0px 0px -4% 0px",threshold:.04});
-    document.querySelectorAll("[data-arrive]").forEach(el=>arrival.observe(el));
-    document.addEventListener("click",activate,true);
-    window.addEventListener("popstate",stop);
-    return ()=>{
-      document.removeEventListener("click",activate,true);
-      window.removeEventListener("popstate",stop);
-      arrival.disconnect();stop();reset();unlisten();
+    }
+    document.addEventListener("click", activate, true);
+    return () => {
+      document.removeEventListener("click", activate, true);
+      arrival.disconnect();
     };
-  },[]);
+  }, []);
   return null;
 }

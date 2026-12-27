@@ -100,13 +100,14 @@ export default function RoutePlanner() {
 
   function rollMap(p?:P) {
     if (reduced()) return;
+    board.current?.getAnimations().forEach(a => a.cancel());
     const x = p ? (p.x-960)/20 : -15;
-    const y = p ? 22+(p.y-360)/54 : -24;
+    const y = p ? 15+(p.y-360)/70 : -16;
     board.current?.animate([
       { transform:"perspective(1200px) translateZ(0) rotateX(0deg) rotateY(0deg)" },
-      { transform:`perspective(1200px) translateZ(-102px) rotateX(${y}deg) rotateY(${x}deg)`, offset:.36, easing },
+      { transform:`perspective(1200px) translateZ(-64px) rotateX(${y}deg) rotateY(${x}deg)`, offset:.36, easing },
       { transform:"perspective(1200px) translateZ(0) rotateX(0deg) rotateY(0deg)" }
-    ],{duration:990});
+    ],{duration:440});
   }
   function add(p:P) {
     if(stops.length>=MAX||taken(p))return;
@@ -135,6 +136,9 @@ export default function RoutePlanner() {
       </div>
     </div>
     <div ref={board} className="board">
+      <svg viewBox="604 60 672 608" className="map map-base" aria-hidden="true">
+        <StreetGrid/>
+      </svg>
       <svg viewBox="604 60 672 608" className="map" role="img" aria-label={`Street map with a route through ${stops.length} lawns`}
         onClick={e=>{
           const m = e.currentTarget.getScreenCTM();
@@ -143,7 +147,6 @@ export default function RoutePlanner() {
           if(at.x>XS[0]-G/2 && at.x<XS[6]+G/2 && at.y>YS[0]-G/2 && at.y<YS[6]+G/2)
             add({x:nearest(at.x,XS),y:nearest(at.y,YS)});
         }}>
-        <StreetGrid/>
         <g fill="none" strokeLinejoin="round" strokeLinecap="round" key={version}>
           <path className="trace" pathLength="1" stroke="#111c16" strokeWidth="10" d={d}/>
           <path className="trace" pathLength="1" stroke="#ffd45f" strokeWidth="5" d={d}/>

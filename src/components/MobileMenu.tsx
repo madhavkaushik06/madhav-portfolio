@@ -1,8 +1,7 @@
 "use client";
-import { Download, Menu, X, Pause, Play } from "lucide-react";
+import { Download, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { listenMotion, setMotion } from "./motionPreference";
-import { reduced, FlipLabel, Faces } from "./Motion";
+import { FlipLabel, Faces } from "./Motion";
 
 const sections = [
   ["about","About"],["photos","Photos"],["experience","Experience"],
@@ -18,36 +17,35 @@ export function Flower() {
   </svg>;
 }
 
-function MotionButton(){
-  const [playing,setPlaying]=useState(true);
-  useEffect(()=>{
-    const refresh=()=>setPlaying(!reduced());
-    refresh();
-    return listenMotion(refresh);
-  },[]);
-  const label=playing?"Pause animations":"Play 3D animations";
-  return <button type="button" className={"motion-switch "+(playing?"round":"playing-off")}
-    data-motion-switch="" aria-label={label} title={label}
-    onClick={()=>setMotion(!playing)}>
-    {playing?<Pause/>:<><Play/>Play 3D</>}
-  </button>;
-}
-
 export default function Header() {
   const [open,setOpen] = useState(false);
   const [active,setActive] = useState("");
   const menu = useRef<HTMLButtonElement>(null);
   const bar = useRef<HTMLElement>(null);
   useEffect(()=>{
+    const targets = sections.map(([id]) => document.getElementById(id)!);
+    let starts: number[] = [];
+    let bottom = 0;
+    let last = "";
     function mark() {
-      const threshold = innerHeight * .32;
+      const y = window.scrollY;
       let focus = "";
-      for(const [id] of sections) {
-        if ((document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) <= threshold) focus = id;
+      for (let i = 0; i < starts.length && y >= starts[i]; i++) focus = sections[i][0];
+      if (y >= bottom) focus = "contact";
+      if (focus !== last) {
+        last = focus;
+        setActive(focus);
       }
-      if (innerHeight + scrollY >= document.documentElement.scrollHeight-2) focus = "contact";
-      setActive(focus);
     }
+    function measure() {
+      const offset = window.scrollY - window.innerHeight * .32;
+      starts = targets.map(section => offset + section.getBoundingClientRect().top);
+      bottom = document.documentElement.scrollHeight - window.innerHeight - 2;
+      mark();
+    }
+    const observer = new ResizeObserver(measure);
+    targets.forEach(section => observer.observe(section));
+    observer.observe(document.body);
     const esc = (e:KeyboardEvent) => { if(e.key==="Escape" && menu.current?.getAttribute("aria-expanded")==="true") {setOpen(false); menu.current?.focus();} };
     const outside = (e:Event) => { if (!bar.current?.contains(e.target as Node)) setOpen(false); };
     const wide = matchMedia("(min-width: 941px)");
@@ -57,8 +55,11 @@ export default function Header() {
     document.addEventListener("focusin",outside);
     window.addEventListener("keydown",esc);
     window.addEventListener("scroll",mark,{passive:true});
-    mark();
+    window.addEventListener("resize", measure);
+    measure();
     return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
       wide.removeEventListener("change",close);
       document.removeEventListener("pointerdown",outside);
       document.removeEventListener("focusin",outside);
@@ -72,11 +73,10 @@ export default function Header() {
       <nav aria-label="Main" id="navigation" className={open ? "navigation open" : "navigation"}>
         {sections.map(([id,label])=>
           <a key={id} href={"#"+id} aria-current={active === id ? "location" : undefined}
-             onClick={()=>{ if(open) window.setTimeout(()=>setOpen(false),reduced()?0:115) }}><FlipLabel>{label}</FlipLabel></a>
+             onClick={()=>setOpen(false)}><FlipLabel>{label}</FlipLabel></a>
         )}
       </nav>
       <div className="nav-actions">
-        <MotionButton/>
         <a href="/Madhav-Kaushik-Resume.pdf" className="resume button outline" download="Madhav-Kaushik-Resume.pdf"><Faces>Résumé <Download/></Faces></a>
         <button ref={menu} className="menu-trigger round" onClick={(e)=>{
           if(!open && e.detail===0) requestAnimationFrame(()=>bar.current?.querySelector<HTMLAnchorElement>("nav a")?.focus());

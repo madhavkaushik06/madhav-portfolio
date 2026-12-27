@@ -65,21 +65,19 @@ svg.lucide { width:18px;height:18px;stroke-width:1.5;flex:none }
 h1 { font-size:clamp(6.5rem,min(12.1vw,18.2svh),13.5rem);letter-spacing:-.029em;line-height:.87;margin-left:-.032em;width:max-content }
 h1 span, h2 span { color:var(--pollen) }
 .intro p { font-size:clamp(1.125rem,1.42vw,1.375rem);line-height:1.55;margin:32px 0;width:min(96%,22.4em) }
-.garden { position:absolute;inset:0 calc((100vw - 100%)/-2);touch-action:pan-y }
-.garden canvas { width:100%;height:100%;display:block;touch-action:pan-y }
 .hero-foot { position:absolute;bottom:32px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;z-index:2;pointer-events:none }
 .hero-foot>* { pointer-events:auto;color:var(--second);font-size:.9375rem;line-height:1.4;min-height:44px;gap:12px }
 .explore svg { width:20px;height:20px }
 .breeze svg { width:20px;height:20px;stroke-width:1.6 }
 .breeze .round { background:var(--night);color:var(--pollen) }
-.turn-label,.route-stats strong { animation:turn .46s var(--curve) }
+.turn-label,.route-stats strong { animation:turn .28s var(--curve) }
 .sections section { padding:var(--space) 0;border-top:1px solid var(--hair) }
 .about { display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:11% }
 .about h2 { margin-bottom:32px }
 .story p { font-size:clamp(1.0625rem,1.38vw,1.375rem);line-height:1.66;max-width:34em }
 .story p+p { margin-top:20px }
 .portrait { justify-self:end;width:100%;max-width:460px;aspect-ratio:4/5 }
-.photo { position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:12px;background:var(--leaf);transition:transform .34s var(--curve);cursor:zoom-in }
+.photo { position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:12px;background:var(--leaf);transition:transform .14s var(--curve);cursor:zoom-in }
 .photo img { object-fit:cover }
 .enlarge { position:absolute;bottom:16px;right:16px;width:40px;height:40px;background:rgba(10,18,15,.8);opacity:0;transform:translateY(4px);transition:opacity .24s var(--curve),transform .24s var(--curve) }
 .photo:is(:focus-visible,:hover) .enlarge { opacity:1;transform:translateY(0) }
@@ -89,14 +87,14 @@ h1 span, h2 span { color:var(--pollen) }
 .gallery .photo:nth-child(4) img { object-position:50% 58% }
 .viewer { padding:0;inset:0;margin:auto;width:100%;height:100%;max-height:100%;max-width:100%;background:none;border:0;overflow:hidden;color:var(--paper) }
 .viewer[open] { display:grid;place-content:center;justify-items:center;gap:20px }
-.viewer::backdrop { background:rgba(4,9,7,.97);animation:dim .32s var(--curve) }
+.viewer::backdrop { background:rgba(4,9,7,.97);animation:dim .16s var(--curve) }
 .lightbox-open { overflow:hidden }
 .viewer figure { width:fit-content;max-width:90vw;height:fit-content }
 .viewer figure img { display:block;width:auto;height:auto;max-height:72svh;max-width:90vw;border-radius:12px;object-fit:contain }
 .viewer .close { position:absolute;top:20px;right:24px;z-index:3 }
 .carousel { display:flex;align-items:center;gap:20px;font-variant-numeric:tabular-nums;font-size:1rem }
-.next-photo { --fold:66deg;animation:unfold .8s var(--curve) both }
-.prev-photo { --fold:-66deg;animation:unfold .8s var(--curve) both }
+.next-photo { --fold:44deg;animation:unfold .4s var(--curve) both }
+.prev-photo { --fold:-44deg;animation:unfold .4s var(--curve) both }
 .split { display:grid;grid-template-columns:1fr 1.86fr;align-items:start;gap:7% }
 .split h2 { margin-bottom:16px }
 .job { border-top:1px solid var(--hair) }
@@ -107,7 +105,7 @@ h1 span, h2 span { color:var(--pollen) }
 .dates { font-variant-numeric:tabular-nums;letter-spacing:0;font-weight:400 }
 .expander { width:36px;height:36px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--hair);transition:transform .36s var(--curve),background-color .36s var(--curve) }
 .job button[aria-expanded=true] .expander { transform:perspective(440px) rotateY(180deg) rotateZ(45deg);background:var(--pollen);color:var(--night) }
-.job-detail { padding:0 32px 28px 20px;font-size:1rem;color:var(--second);animation:panel .74s var(--curve);transform-origin:top }
+.job-detail { padding:0 32px 28px 20px;font-size:1rem;color:var(--second);animation:panel .32s var(--curve);transform-origin:top }
 .job-detail li+li { margin-top:8px }
 .job-detail ::marker { color:var(--pollen) }
 .skills { display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8% }
@@ -125,8 +123,10 @@ h1 span, h2 span { color:var(--pollen) }
 .board { background:#1a2a23;border-radius:16px;overflow:hidden;position:relative }
 .board::after { content:"";position:absolute;inset:0;border:1px solid var(--hair);border-radius:inherit;pointer-events:none }
 .map { width:100%;display:block;cursor:crosshair;touch-action:manipulation }
-.trace { stroke-dasharray:1;animation:draw .8s var(--curve) }
-.bloom { animation:plant .5s var(--curve) }
+.map-base { position:absolute;inset:0;pointer-events:none }
+.map:not(.map-base) { position:relative }
+.trace { stroke-dasharray:1;animation:draw .42s var(--curve) }
+.bloom { animation:plant .32s var(--curve) }
 #contact h2 { font-size:clamp(4.5rem,10.5vw,12rem);margin-bottom:24px }
 #contact p { font-size:clamp(1.0625rem,1.5vw,1.25rem) }
 .mail-line { display:flex;align-items:center;gap:24px;margin-top:48px;flex-wrap:wrap }
@@ -146,7 +146,7 @@ h1 span, h2 span { color:var(--pollen) }
   .breeze:hover .round { transform:perspective(300px) rotateY(-16deg) }
 }
 @keyframes entrance { from {opacity:0;transform:translateY(10px)} to {opacity:1;transform:translateY(0)} }
-@keyframes panel { from {opacity:0;transform:perspective(960px) rotateX(-64deg)} to {opacity:1;transform:perspective(960px) rotateX(0deg)} }
+@keyframes panel { from {opacity:0;transform:perspective(960px) rotateX(-40deg)} to {opacity:1;transform:perspective(960px) rotateX(0deg)} }
 @keyframes unfold { from {opacity:0;transform:perspective(1400px) rotateY(var(--fold)) translateZ(-180px)} to {opacity:1;transform:perspective(1400px) rotateY(0) translateZ(0)} }
 @keyframes dim { from {opacity:0} to {opacity:1} }
 @keyframes turn { from {transform:perspective(440px) rotateX(-76deg);opacity:0} to {transform:perspective(440px) rotateX(0);opacity:1} }
@@ -174,7 +174,7 @@ h1 span, h2 span { color:var(--pollen) }
   :root { --header:76px;--space:72px }
   .menu-trigger { display:inline-grid }
   .navigation { display:none }
-  .navigation.open { position:absolute;display:grid;top:calc(100% - 1px);left:0;right:0;background:var(--night);padding:16px var(--gutter) 28px;gap:0;transform-origin:top;animation:panel .56s var(--curve);border-bottom:1px solid var(--hair);box-shadow:0 12px 32px #01080340;max-height:calc(100svh - var(--header));overflow:auto }
+  .navigation.open { position:absolute;display:grid;top:calc(100% - 1px);left:0;right:0;background:var(--night);padding:16px var(--gutter) 28px;gap:0;transform-origin:top;animation:panel .27s var(--curve);border-bottom:1px solid var(--hair);box-shadow:0 12px 32px #01080340;max-height:calc(100svh - var(--header));overflow:auto }
   .navigation a { font-size:1.125rem;min-height:48px;border-bottom:1px solid var(--hair) }
   .intro { width:49% }
   h1 { font-size:min(13.4vw,16svh) }
@@ -205,8 +205,6 @@ h1 span, h2 span { color:var(--pollen) }
   .intro p { margin:20px 0 24px;width:100%;max-width:25em;font-size:1rem;line-height:1.55 }
   .actions { gap:12px }
   .actions .button { flex:none;min-height:44px;gap:8px }
-  .garden { position:relative;inset:auto;display:block;flex:1 0 auto;width:100vw;margin-left:calc(-1 * var(--gutter));min-height:clamp(276px,76vw,480px);margin-top:8px }
-  .garden canvas { position:absolute;inset:0 }
   .hero-foot { position:relative;inset:auto;width:100%;margin-top:-8px }
   .hero-foot .round { width:36px;height:36px }
   .hero-foot svg { width:18px;height:18px }
@@ -293,15 +291,10 @@ h1 span, h2 span { color:var(--pollen) }
 .face+.face { transform:rotateX(-90deg) translateZ(calc(var(--key-h) * .5)) }
 .primary .face { background:var(--pollen) }
 .outline .face { background:var(--night);border-color:rgba(232,241,222,.26) }
-.motion-switch { height:40px;min-width:40px;width:auto;color:var(--second) }
-.motion-switch.playing-off { color:var(--night);background:var(--pollen);padding:0 12px;font-size:.875rem;font-weight:500;border-radius:8px;gap:6px }
-.motion-switch svg { width:16px;height:16px;fill:currentColor;stroke-width:1.2 }
-.seed-flight { position:fixed;inset:0;display:block;width:100%;height:100%;pointer-events:none;z-index:120 }
 @media (hover:hover) {
   a.button:has(.keycap):hover,button.button:has(.keycap):hover {background:transparent}
   .primary:not(:disabled):hover .face { background:#ffe488 }
   .outline:hover .face { border-color:rgba(245,245,223,.54);background-color:var(--leaf) }
-  .motion-switch.round:hover { color:var(--pollen) }
 }
 @media (max-width:1120px) { .button:has(.keycap) { --key-x:20px } }
 @media (max-width:940px) { .actions .button:has(.keycap) { --key-x:16px;--key-size:.9375rem } }
@@ -312,42 +305,11 @@ h1 span, h2 span { color:var(--pollen) }
 }
 @media (max-width:365px) {
   .nav-actions { gap:6px }
-  .motion-switch.playing-off { padding:0 8px }
   .actions .button:has(.keycap) { --key-x:12px;--key-size:.875rem }
-  .motion-switch.playing-off+.resume .face svg { display:none }
 }
-@media (max-width:335px) {
-  .motion-switch.playing-off+.resume { --key-x:8px;--key-size:.8125rem }
-  .motion-switch.playing-off svg { display:none }
+@media (prefers-reduced-motion:reduce) {
+  .intro, .trace, .bloom, .turn-label, .route-stats strong, .viewer::backdrop, .viewer figure,
+  .job-detail, .navigation.open { animation:none }
+  .photo, .mark .flower, .expander { transition:none }
+  .mark:hover .flower, .foot a:hover .flower { transform:none }
 }
-
-html[data-turn] { --sign:1; --hinge:-50dvh; --face:50dvh }
-html[data-turn="previous"] { --sign:-1 }
-html[data-turn] .mast { view-transition-name: navigation }
-html[data-turn]::view-transition { background:#040805;pointer-events:none }
-html[data-turn]::view-transition-group(navigation) { z-index:5;animation:none }
-html[data-turn]::view-transition-old(navigation) { animation:none;opacity:0 }
-html[data-turn]::view-transition-new(navigation) { animation:none;opacity:1;mix-blend-mode:normal }
-html[data-turn]::view-transition-group(root) { animation:none;z-index:1 }
-html[data-turn]::view-transition-image-pair(root) { isolation: auto;perspective:185dvh;transform-style:preserve-3d;animation:set-back var(--page-turn-duration) var(--page-turn-curve) both }
-html[data-turn]::view-transition-old(root), html[data-turn]::view-transition-new(root) {
-  mix-blend-mode:normal;backface-visibility:hidden;
-  background:var(--night);transform-origin:center;
-  height:100%;width:100%;object-fit:cover;
-  animation:rotate-old var(--page-turn-duration) var(--page-turn-curve) both;
-}
-html[data-turn]::view-transition-new(root) {animation-name:rotate-new}
-@keyframes rotate-old {
-  from { transform:translateZ(var(--hinge)) rotateX(0deg) translateZ(var(--face));filter:brightness(1) }
-  to { transform:translateZ(var(--hinge)) rotateX(calc(90deg * var(--sign))) translateZ(var(--face));filter:brightness(.42) }
-}
-@keyframes rotate-new {
-  from { transform:translateZ(var(--hinge)) rotateX(calc(-90deg * var(--sign))) translateZ(var(--face));filter:brightness(.42) }
-  to { transform:translateZ(var(--hinge)) rotateX(0deg) translateZ(var(--face));filter:brightness(1) }
-}
-@keyframes set-back { 0%,100% { transform:scale(1) } 50% { transform:scale(.8) } }
-@media(prefers-reduced-motion:reduce) {
-  html:not([data-motion="on"]) *,html:not([data-motion="on"]) *::before,html:not([data-motion="on"]) *::after,html:not([data-motion="on"]) .viewer::backdrop { animation:none!important;transition:none!important;scroll-behavior:auto!important }
-}
-html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="off"] *::after,html[data-motion="off"] .viewer::backdrop { animation:none!important;transition:none!important;scroll-behavior:auto!important }
-html[data-motion="off"] :is(a,button):active,html[data-motion="off"] :is(.photo:hover,.breeze:hover .round,.mark:hover .flower,.foot a:hover .flower) { transform:none }
