@@ -15,7 +15,7 @@
 }
 * { box-sizing:border-box }
 html,body,h1,h2,h3,p,ul,figure,dl,dd { margin:0;padding:0 }
-html { scroll-padding-top:var(--header);background:var(--night);scrollbar-color:#425145 var(--night) }
+html { scroll-behavior:smooth;scroll-padding-top:var(--header);background:var(--night);scrollbar-color:#425145 var(--night) }
 body { font:400 1.0625rem/1.6 var(--sans),sans-serif;color:var(--paper);-webkit-font-smoothing:antialiased }
 h1,h2,h3 { font-weight:400;line-height:1.06;text-wrap:balance }
 h1,h2,.mark,.route-stats strong,.route-info h3,.mail-line>a { font-family:var(--display),serif }
@@ -57,7 +57,8 @@ svg.lucide { width:18px;height:18px;stroke-width:1.5;flex:none }
 .resume { min-height:40px;font-size:.9375rem;padding-inline:16px;border-radius:8px }
 .menu-trigger { display:none }
 .hero { overflow:clip;position:relative }
-.hero-frame { min-height:max(620px,calc(100svh - var(--header)));position:relative;display:flex;align-items:center;padding-block:44px 100px }
+.hero::after { content:"";display:block;height:clamp(300px,64svh,640px) }
+.hero-frame { min-height:max(620px,calc(100svh - var(--header)));position:sticky;top:var(--header);display:flex;align-items:center;padding-block:44px 100px }
 .intro { position:relative;width:46%;pointer-events:none;z-index:2;animation:entrance .64s var(--curve) both }
 .intro .actions a,.intro p,.intro h1 { pointer-events:auto }
 .location { font-size:.9375rem;color:var(--second);display:flex;align-items:center;gap:8px;margin-bottom:24px }
@@ -77,8 +78,19 @@ h1 span, h2 span { color:var(--pollen) }
 .story p { font-size:clamp(1.0625rem,1.38vw,1.375rem);line-height:1.66;max-width:34em }
 .story p+p { margin-top:20px }
 .portrait { justify-self:end;width:100%;max-width:460px;aspect-ratio:4/5 }
-.photo { position:relative;display:block;width:100%;height:100%;overflow:hidden;border-radius:12px;background:var(--leaf);transition:transform .14s var(--curve);cursor:zoom-in }
-.photo img { object-fit:cover }
+.photo { position:relative; display:block; width:100%; height:100%; border-radius:12px; cursor:zoom-in }
+.photo-surface {
+  position:absolute; inset:0; display:block; overflow:hidden; border-radius:inherit; background:var(--leaf);
+  transform:perspective(900px) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg));
+  transition:transform .3s var(--curve);
+}
+.photo img { object-fit:cover; transition:transform .5s var(--curve) }
+@media (hover:hover) {
+  .photo:hover { z-index:1 }
+  .photo:hover .photo-surface { transition-duration:.17s }
+  .photo:hover img { transform:scale(1.04) }
+}
+.photo:focus-visible img { transform:scale(1.04) }
 .enlarge { position:absolute;bottom:16px;right:16px;width:40px;height:40px;background:rgba(10,18,15,.8);opacity:0;transform:translateY(4px);transition:opacity .24s var(--curve),transform .24s var(--curve) }
 .photo:is(:focus-visible,:hover) .enlarge { opacity:1;transform:translateY(0) }
 .gallery { display:grid;grid-template-columns:1.08fr 1.64fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1.94;gap:16px }
@@ -310,6 +322,36 @@ h1 span, h2 span { color:var(--pollen) }
 @media (prefers-reduced-motion:reduce) {
   .intro, .trace, .bloom, .turn-label, .route-stats strong, .viewer::backdrop, .viewer figure,
   .job-detail, .navigation.open { animation:none }
-  .photo, .mark .flower, .expander { transition:none }
+  .photo img, .photo .photo-surface { transition-duration:.15s }
+  .mark .flower, .expander { transition:none }
   .mark:hover .flower, .foot a:hover .flower { transform:none }
 }
+html[data-turn] { --page-turn-duration:.74s; --page-turn-curve:cubic-bezier(.45,0,.24,1); --sign:1; --hinge:-50dvh; --face:50dvh }
+html[data-turn="up"] { --sign:-1 }
+html[data-turn] .mast { view-transition-name: navigation }
+html[data-turn]::view-transition { background:#040805;pointer-events:none }
+html[data-turn]::view-transition-group(navigation) { z-index:5;animation:none }
+html[data-turn]::view-transition-old(navigation) { animation:none;opacity:0 }
+html[data-turn]::view-transition-new(navigation) { animation:none;opacity:1;mix-blend-mode:normal }
+html[data-turn]::view-transition-group(root) { animation:none;z-index:1 }
+html[data-turn]::view-transition-image-pair(root) { isolation: auto;perspective:185dvh;transform-style:preserve-3d;animation:set-back var(--page-turn-duration) var(--page-turn-curve) both }
+html[data-turn]::view-transition-old(root), html[data-turn]::view-transition-new(root) {
+  mix-blend-mode:normal;backface-visibility:hidden;
+  background:var(--night);transform-origin:center;
+  height:100%;width:100%;object-fit:cover;
+  animation:rotate-old var(--page-turn-duration) var(--page-turn-curve) both;
+}
+html[data-turn]::view-transition-new(root) {animation-name:rotate-new}
+@keyframes rotate-old {
+  from { transform:translateZ(var(--hinge)) rotateX(0deg) translateZ(var(--face));opacity:1 }
+  to { transform:translateZ(var(--hinge)) rotateX(calc(90deg * var(--sign))) translateZ(var(--face));opacity:.56 }
+}
+@keyframes rotate-new {
+  from { transform:translateZ(var(--hinge)) rotateX(calc(-90deg * var(--sign))) translateZ(var(--face));opacity:.56 }
+  to { transform:translateZ(var(--hinge)) rotateX(0deg) translateZ(var(--face));opacity:1 }
+}
+@keyframes set-back { 0%,100% { transform:scale(1) } 50% { transform:scale(.86) } }
+html[data-turn="gentle"]::view-transition-image-pair(root) { animation:none }
+html[data-turn="gentle"]::view-transition-old(root) { animation:fade-out .28s ease both }
+html[data-turn="gentle"]::view-transition-new(root) { animation:fade-out .28s ease reverse both }
+@keyframes fade-out { to { opacity:0 } }

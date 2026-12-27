@@ -1,18 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mail, MapPin, Mouse, RotateCcw, Wind } from "lucide-react";
-import { FlipLabel, Faces, reduced } from "./Motion";
-import { scatter } from "./seedFlight";
+import { FlipLabel, Faces } from "./Motion";
+import { bindSeeds } from "./seedScroll";
 
 export default function DandelionHero({ mailto }: { mailto: string }) {
   const garden = useRef<HTMLDivElement>(null);
   const plant = useRef<HTMLDivElement>(null);
   const pivot = useRef<HTMLDivElement>(null);
+  const release = useRef<ReturnType<typeof bindSeeds> | null>(null);
   const [loose, setLoose] = useState(false);
 
   useEffect(() => {
     const scene = garden.current!;
     const turn = pivot.current!;
+    const seeds = bindSeeds(plant.current!, setLoose);
+    release.current = seeds;
     const observer = new IntersectionObserver(([entry]) => {
       scene.classList.toggle("resting", !entry.isIntersecting);
     });
@@ -46,16 +49,15 @@ export default function DandelionHero({ mailto }: { mailto: string }) {
     return () => {
       cancelAnimationFrame(pending);
       observer.disconnect();
+      seeds.destroy();
+      release.current = null;
       scene.removeEventListener("pointermove", follow);
       scene.removeEventListener("pointerleave", reset);
     };
   }, []);
 
   function toggle() {
-    const target = plant.current!;
-    const size = target.clientWidth;
-    if (!reduced()) scatter(target, size / 2, size / 2, size * .4, loose);
-    setLoose(!loose);
+    release.current?.toggle();
   }
 
   return <section className="hero" aria-label="Introduction">
@@ -69,7 +71,7 @@ export default function DandelionHero({ mailto }: { mailto: string }) {
           <a className="button outline" href={mailto}><Faces><Mail/>Email me</Faces></a>
         </div>
       </div>
-      <div className={loose ? "garden scattered" : "garden"} ref={garden}>
+      <div className="garden" ref={garden}>
         <div ref={plant} className="plant">
           <div className="stem"/>
           <div className="swing">
@@ -84,6 +86,7 @@ export default function DandelionHero({ mailto }: { mailto: string }) {
           <div className="breezy" aria-hidden="true">
             {Array.from({length: 8}, (_, i) => <i key={i}/>)}
           </div>
+          <div className="plucked" aria-hidden="true"/>
           <button type="button" className="seed-head" onClick={toggle}
             aria-label={loose ? "Regrow the dandelion" : "Scatter the dandelion seeds"}/>
         </div>

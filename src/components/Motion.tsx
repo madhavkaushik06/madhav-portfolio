@@ -67,7 +67,7 @@ export default function Motion() {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         arrival.unobserve(entry.target);
-        if (reduced() || entry.boundingClientRect.top < 0) continue;
+        if (reduced() || document.documentElement.dataset.turn || entry.boundingClientRect.top < 0) continue;
         play(entry.target, [
           { transform:"perspective(1100px) rotateX(-9deg) translate3d(0,14px,-36px)", opacity:.55 },
           { transform:"none", opacity:1 }
@@ -75,6 +75,15 @@ export default function Motion() {
       }
     }, { threshold: .04 });
     document.querySelectorAll("[data-arrive]").forEach(el => arrival.observe(el));
+
+    const root = document.documentElement;
+    let turn: ViewTransition | undefined;
+    function cancelTurn() {
+      if (!turn && !root.dataset.turn) return;
+      turn?.skipTransition();
+      turn = undefined;
+      delete root.dataset.turn;
+    }
 
     function activate(e: MouseEvent) {
       if (!(e.target instanceof Element) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
@@ -88,31 +97,52 @@ export default function Motion() {
         return;
       }
 
-      // Move immediately, then tilt only the arriving content. No page snapshots.
       e.preventDefault();
-      const sign = target.getBoundingClientRect().top > 90 ? -1 : 1;
-      if (el.closest(".mast")) press(el, e, calm);
-      if (location.hash !== href) history.pushState(null, "", href);
-      target.scrollIntoView({ behavior: "instant", block: "start" });
-      if (!e.detail || el.matches(".skip")) target.focus({ preventScroll: true });
-      if (el.matches(".skip")) return;
+      cancelTurn();
+      const skip = el.matches(".skip");
+      const backwards = target.getBoundingClientRect().top < 0;
+      if (!skip) press(el, e, calm);
+      const move = (behavior: ScrollBehavior) => {
+        if (location.hash !== href) history.pushState(null, "", href);
+        target.scrollIntoView({ behavior, block: "start" });
+        if (!e.detail || skip) target.focus({ preventScroll: true });
+      };
 
-      const section = target.id === "home" ? target.querySelector(".intro")! : target;
-      section.querySelectorAll("[data-arrive]").forEach(child => arrival.unobserve(child));
-      const offset = calm ? 0 : 26 * sign;
-      const tilt = calm ? 4 : 26;
-      for (const part of Array.from(section.children)) {
-        const top = part.getBoundingClientRect().top;
-        if (top >= innerHeight || top < -innerHeight) continue;
-        play(part, [
-          { transform: `perspective(1200px) translate3d(0,${offset}px,${calm ? 0 : -85}px) rotateX(${sign * tilt}deg)`, opacity: calm ? .85 : .45 },
-          { transform: "perspective(1200px) translate3d(0,0,0) rotateX(0deg)", opacity: 1 }
-        ], calm ? 170 : 420);
+      // Keep the flower in view for the guided scroll through the first section.
+      if (skip || el.matches(".explore") || !document.startViewTransition) {
+        move(skip ? "instant" : "smooth");
+        return;
+      }
+
+      // Snapshot only when navigating. No delay and no separate JS render loop.
+      root.dataset.turn = calm ? "gentle" : backwards ? "up" : "down";
+      try {
+        const current = document.startViewTransition(() => {
+          if (turn === current) move("instant");
+        });
+        turn = current;
+        current.ready.catch(() => {});
+        current.finished.then(() => {
+          if (turn === current) {
+            turn = undefined;
+            delete root.dataset.turn;
+          }
+        });
+      } catch {
+        cancelTurn();
+        move("smooth");
       }
     }
+    window.addEventListener("popstate", cancelTurn);
+    window.addEventListener("wheel", cancelTurn, { passive: true });
+    window.addEventListener("touchmove", cancelTurn, { passive: true });
     document.addEventListener("click", activate, true);
     return () => {
       document.removeEventListener("click", activate, true);
+      window.removeEventListener("popstate", cancelTurn);
+      window.removeEventListener("wheel", cancelTurn);
+      window.removeEventListener("touchmove", cancelTurn);
+      cancelTurn();
       arrival.disconnect();
     };
   }, []);

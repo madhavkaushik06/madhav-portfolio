@@ -11,6 +11,13 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
   const [open,setOpen] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   const closing = useRef(false);
+  const pending = useRef(0);
+  function resetTilt(photo: HTMLButtonElement) {
+    cancelAnimationFrame(pending.current);
+    photo.style.removeProperty("--pitch");
+    photo.style.removeProperty("--yaw");
+  }
+  useEffect(() => () => cancelAnimationFrame(pending.current), []);
   const step = (n:number)=>{
     setSign(n);
     setIndex(i=>(i+n+photos.length)%photos.length);
@@ -41,15 +48,26 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
       {photos.map(({src,alt},i)=>
         <button key={src} aria-label={"Enlarge photo of "+alt}
           className="photo"
-          onPointerMove={e=>{
-            if(e.pointerType!=="mouse" || reduced()) return;
-            const el=e.currentTarget,b=el.getBoundingClientRect();
-            el.style.transform=`perspective(1100px) rotateY(${((e.clientX-b.left)/b.width-.5)*5}deg) rotateX(${(.5-(e.clientY-b.top)/b.height)*5}deg)`;
+          onPointerMove={e => {
+            if (e.pointerType !== "mouse") return;
+            const photo = e.currentTarget;
+            const {clientX, clientY} = e;
+            cancelAnimationFrame(pending.current);
+            pending.current = requestAnimationFrame(() => {
+              const b = photo.getBoundingClientRect();
+              if (!b.width || !b.height) return;
+              const strength = reduced() ? 3 : 8;
+              photo.style.setProperty("--yaw", ((clientX-b.left) / b.width - .5) * strength + "deg");
+              photo.style.setProperty("--pitch", (.5 - (clientY-b.top) / b.height) * strength + "deg");
+            });
           }}
-          onPointerLeave={e=>e.currentTarget.style.transform=""}
-          onClick={()=>{setSign(1);setIndex(i);setOpen(true);}}>
-          <Image src={src} alt={alt} fill sizes="(max-width:740px) 100vw, 36vw"/>
-          <span className="enlarge round"><Expand/></span>
+          onPointerLeave={e => resetTilt(e.currentTarget)}
+          onPointerCancel={e => resetTilt(e.currentTarget)}
+          onClick={e => {resetTilt(e.currentTarget);setSign(1);setIndex(i);setOpen(true);}}>
+          <span className="photo-surface">
+            <Image src={src} alt={alt} fill sizes="(max-width:740px) 100vw, 36vw"/>
+            <span className="enlarge round"><Expand/></span>
+          </span>
         </button>)}
     </div>
     <dialog ref={modal} className="viewer" aria-label="Photo viewer"

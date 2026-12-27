@@ -39,7 +39,6 @@
 .crown { animation:wind 7.2s ease-in-out infinite alternate }
 .filaments {
   background:var(--layer) center / contain no-repeat;
-  transition:transform .66s var(--curve) .23s,opacity .36s ease-out .23s;
 }
 .filaments.back {
   --layer:url(/dandelion/back.avif);
@@ -57,14 +56,6 @@
   touch-action:pan-y;
 }
 .seed-head:focus-visible { outline-offset:8px }
-.scattered .crown, .scattered .breezy i { animation-play-state:paused }
-.scattered .filaments {
-  opacity:0;
-  transition:transform .48s ease-out,opacity .32s ease-in;
-  transform:translate3d(12%,-8%,50px) rotateZ(10deg) scale(1.14);
-}
-.scattered .back { transition-delay:.11s }
-.scattered .middle { transition-delay:.06s }
 .breezy { transition:opacity .32s ease-out }
 .scattered .breezy { opacity:0 }
 .seed-burst {
@@ -72,8 +63,7 @@
   pointer-events:none;
   z-index:110;
 }
-.bloom-burst { position:absolute; z-index:1 }
-.breezy i, .seed-burst i {
+.breezy i, .seed-burst i, .plucked i {
   position:absolute;
   display:block;
   width:21%;
@@ -85,8 +75,8 @@
   translate:-50% -50%;
   rotate:var(--angle);
 }
-.breezy i:nth-child(3n), .seed-burst i:nth-child(3n) { background-image:url(/dandelion/turn.avif) }
-.breezy i:nth-child(3n+1), .seed-burst i:nth-child(3n+1) { background-image:url(/dandelion/side.avif) }
+:is(.breezy, .seed-burst, .plucked) i:nth-child(3n) { background-image:url(/dandelion/turn.avif) }
+:is(.breezy, .seed-burst, .plucked) i:nth-child(3n+1) { background-image:url(/dandelion/side.avif) }
 .breezy i:nth-child(1) { left:90%;top:10%; --angle:-76deg; --delay:-5s }
 .breezy i:nth-child(2) { left:103%;top:24%;width:16%; --angle:-100deg; --period:4s }
 .breezy i:nth-child(3) { left:109%;top:41%;width:13%; --angle:-48deg; --delay:-7s }
@@ -129,8 +119,6 @@
   .garden .crown { animation:light-turn 4s ease-in-out }
   .garden .breezy i { animation:light-drift 4s ease-in-out }
   .garden .swing { animation:gentle .45s ease-out }
-  .garden .filaments { transition:opacity .18s }
-  .garden.scattered .filaments { transform:none }
 }
 @keyframes gentle {
   from { transform:perspective(1200px) rotateY(-5deg);opacity:.68 }
@@ -138,3 +126,18 @@
 }
 @keyframes light-turn { 50% { transform:rotateY(5deg) rotateX(-2deg) } }
 @keyframes light-drift { 50% { transform:translate(5%,-4%) rotateZ(6deg) } }
+
+/* Open a fan from the centre of the flower, one layer at a time. */
+.crown.releasing .filaments {
+  --spread:var(--open);
+  opacity:var(--density);
+  mask-image:conic-gradient(from var(--gust,45deg),
+    transparent calc(var(--spread) - 37deg), #000 var(--spread),
+    #000 calc(360deg - var(--spread)), transparent calc(397deg - var(--spread)));
+}
+.crown.releasing .front { --gust:51deg; --spread:calc(var(--open) * 1.15) }
+.crown.releasing .back { --gust:36deg; --spread:calc(var(--open) * .86) }
+.scattered .crown, .scattered .breezy i { animation-play-state:paused }
+.scattered .crown { visibility:hidden }
+.plucked { position:absolute;inset:0;pointer-events:none }
+.plucked i { opacity:0;translate:-50% -50% }
