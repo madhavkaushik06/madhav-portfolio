@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { openStage } from "./stage";
+import { openStage, openWebGL } from "./stage";
+import type { openFlat } from "./lawnFlat";
 import { LIMIT, type Lawn, type Weed, DEEP, WIDE, grow, newLawn, pull, white } from "./lawnRules";
 
 const W = WIDE * 2 + 1.1, D = DEEP * 2 + 1.1;
@@ -179,12 +180,15 @@ function yard() {
   return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }));
 }
 
-/** Draws the lawn and runs rounds. Throws when WebGL is unavailable. */
-export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void, lost: () => void) {
+/** Draws the lawn and runs rounds, in 3D where the browser can and as painted pictures (`plain`) where it cannot. */
+export async function openLawn(canvas: HTMLCanvasElement, plain: boolean, report: (r: Report) => void, lost: () => void) {
+  let renderer: THREE.WebGLRenderer | null = null;
+  if (!plain) try { renderer = openWebGL(canvas); } catch { /* The flat version needs nothing special. */ }
+  let flat: ReturnType<typeof openFlat> | null = null;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 60);
-  const stage = openStage(canvas, { fit, draw, lost });
+  const stage = openStage(canvas, renderer, { fit, draw, lost });
   scene.add(new THREE.HemisphereLight("#dfeee4", "#2c3a24", 1.5));
   const sun = new THREE.DirectionalLight("#ffe2ab", 3);
   sun.position.set(-4, 6, 4.5);
@@ -193,7 +197,8 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
   const time = { value: 0 };
   const shade = { value: Array.from({ length: LIMIT }, () => new THREE.Vector3()) };
   const world = new THREE.Group();
-  world.add(yard(), grass(time, shade));
+  const ground = yard(), turf = grass(time, shade);
+  world.add(ground, turf);
   scene.add(world);
 
   // One instanced mesh per kind of part, refilled every frame. Pulled weeds fly off while new ones grow, hence the spare room.
@@ -313,8 +318,9 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
     const ease = 1 - Math.exp(-dt * 6);
     leanX += ((still ? 0 : pointer.x) - leanX) * ease;
     leanY += ((still ? 0 : pointer.y) - leanY) * ease;
+    if (flat) return flat.paint(time.value);
     world.rotation.set(leanY * .05, leanX * .13 - .1, 0);
-    stage.renderer.render(scene, camera);
+    renderer!.render(scene, camera);
   }
 
   function show(p: Plant) {
@@ -327,14 +333,15 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
   function fit(ratio: number) {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
-    stage.renderer.setPixelRatio(ratio);
-    stage.renderer.setSize(w, h, false);
+    renderer?.setPixelRatio(ratio);
+    renderer?.setSize(w, h, false);
     camera.aspect = w / h;
     // Step back until the full width of the yard fits.
     const far = Math.max(11.4, 13.6 / camera.aspect);
     camera.position.set(0, far * .66, far * .78);
     camera.lookAt(0, .45, -.35);
     camera.updateProjectionMatrix();
+    flat?.fit(ratio);
   }
 
   function take(id: number) {
@@ -382,6 +389,10 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
     e.preventDefault();
   }, on);
 
+  if (!renderer) {
+    world.rotation.y = -.1;
+    flat = (await import("./lawnFlat")).openFlat(canvas, camera, world, ground, turf, kinds, ring);
+  }
   await stage.start(scene, camera);
 
   return {
@@ -394,6 +405,9 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
       playing = true;
       canvas.focus({ preventScroll: true });
     },
-    destroy: () => stage.close(scene),
+    destroy() {
+      flat?.close();
+      stage.close(scene);
+    },
   };
 }

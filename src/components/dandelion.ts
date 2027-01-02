@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { openStage } from "./stage";
+import { openStage, openWebGL } from "./stage";
 
 // One unit is the radius of the seed head. Seeds past HEAD are already airborne.
 const HEAD = 190;
@@ -393,9 +393,10 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
   const hit = new THREE.Vector3();
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
-  const stage = openStage(canvas, { fit, draw, lost });
-  stage.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  stage.renderer.toneMappingExposure = 1.15;
+  const renderer = openWebGL(canvas);
+  const stage = openStage(canvas, renderer, { fit, draw, lost });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
   scene.add(new THREE.HemisphereLight("#b9c6bd", "#3a3a1c", 1.3));
   const sun = new THREE.DirectionalLight("#ffb766", 7);
   sun.position.set(5, 1, -2.6);
@@ -494,7 +495,7 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
     camera.position.set(pan, .07 * Math.sin(clock * .31), 7);
     camera.lookAt(0, 0, 0);
     hills.style.transform = `translate3d(${(pan * -2.2).toFixed(3)}%,${(s.value * 5).toFixed(2)}%,0) scale(${(1.06 + s.value * .07).toFixed(4)})`;
-    stage.renderer.render(scene, camera);
+    renderer.render(scene, camera);
   }
 
   function aim(value: number, jump = false) {
@@ -524,8 +525,8 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
     travel = Math.max(1, page.height - pane.offsetHeight);
     const x = spot.left + radius - box.left, y = spot.top + radius - box.top;
     spotAt.set(x, y, width, height);
-    stage.renderer.setPixelRatio(ratio);
-    stage.renderer.setSize(width, height, false);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
     shared.uView.value.set(width * ratio, height * ratio);
     shared.uPixels.value = radius * ratio;
     shared.uPlot.value.set((width / 2 - x) / radius, width / 2 / radius, (height - y) / radius);

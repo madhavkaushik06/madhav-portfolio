@@ -40,8 +40,8 @@
   pointer-events:none;
   transition:opacity .5s var(--curve);
 }
-.plant.ready .poster { opacity:0 }
-.plant.flat { cursor:default }
+.plant:is(.ready,.film) .poster { opacity:0 }
+.plant:is(.flat,.film) { cursor:default }
 .sky,.hills,.nightfall,.grass {
   position:absolute;
   inset:0 calc((100vw - 100%)/-2);
@@ -54,6 +54,9 @@
   transform:scale(1.06);
   will-change:transform;
 }
+
+.sky video { opacity:0;transition:opacity .5s var(--curve);position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 100% }
+.sky video.film { opacity:1 }
 /* Film grain. It also hides the steps in dark gradients. */
 .sky::after { content:"";position:absolute;inset:0;background:url(/dandelion/grain.png);opacity:.045 }
 .grass {
@@ -61,7 +64,7 @@
   z-index:1;
   transition:opacity .5s var(--curve);
 }
-.grass.ready { opacity:0 }
+.grass:is(.ready,.film) { opacity:0 }
 .nightfall { background:var(--night);opacity:0;will-change:opacity }
 
 .seed-burst {

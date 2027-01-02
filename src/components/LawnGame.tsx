@@ -16,9 +16,10 @@ function saveBest(n: number) {
 export default function LawnGame() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lawn = useRef<Awaited<ReturnType<typeof openLawn>>>(null);
-  const [stage, setStage] = useState<"loading" | "idle" | "playing" | "over" | "flat">("loading");
+  const [stage, setStage] = useState<"loading" | "idle" | "playing" | "over" | "broken">("loading");
   const [score, setScore] = useState({ left: ROUND, pulled: 0, spread: 0 });
   const [best, setBest] = useState(0);
+  const [plain, setPlain] = useState(false);
 
   useEffect(() => {
     let gone = false;
@@ -29,7 +30,7 @@ export default function LawnGame() {
       import("./lawn").then(async ({ openLawn }) => {
         if (gone) return;
         setBest(readBest());
-        const opened = await openLawn(canvas.current!, ({ over, ...now }) => {
+        const opened = await openLawn(canvas.current!, plain, ({ over, ...now }) => {
           setScore(now);
           if (!over) return;
           setStage("over");
@@ -37,14 +38,17 @@ export default function LawnGame() {
           saveBest(top);
           setBest(top);
         }, () => {
-          lawn.current?.destroy();
-          lawn.current = null;
-          setStage("flat");
+          // The graphics card let go. Start again on a fresh canvas that does not need it.
+          setStage("loading");
+          setPlain(true);
         });
         if (gone) return opened.destroy();
         lawn.current = opened;
         setStage("idle");
-      }).catch(() => { if (!gone) setStage("flat"); });
+      }).catch(error => {
+        console.error(error);
+        if (!gone) setStage("broken");
+      });
     };
     const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); }, { rootMargin: "800px" });
     const soon = setTimeout(load, 2500);
@@ -56,7 +60,7 @@ export default function LawnGame() {
       lawn.current?.destroy();
       lawn.current = null;
     };
-  }, []);
+  }, [plain]);
 
   function start() {
     setScore({ left: ROUND, pulled: 0, spread: 0 });
@@ -77,15 +81,15 @@ export default function LawnGame() {
         {over ? `Time’s up. You pulled ${score.pulled} and ${score.spread} went to seed.` : best ? `Your best is ${best}` : "You get 30 seconds"}
       </p>
       <div className="actions">
-        <button className="button primary" onClick={start} disabled={stage === "loading" || stage === "flat"}>
+        <button className="button primary" onClick={start} disabled={stage === "loading" || stage === "broken"}>
           <Faces>{playing || over ? <RotateCcw/> : <Play/>}{playing ? "Start over" : over ? "Play again" : "Start weeding"}</Faces>
         </button>
       </div>
     </div>
     <div className="board">
-      <canvas ref={canvas} tabIndex={playing ? 0 : -1} role="img"
+      <canvas key={String(plain)} ref={canvas} tabIndex={playing ? 0 : -1} role="img"
         aria-label="A 3D front lawn with dandelions. While playing, use the left and right arrow keys to choose a weed and Enter to pull it."/>
-      {stage === "flat" && <p className="no-lawn">This game needs WebGL, which your browser has turned off.</p>}
+      {stage === "broken" && <p className="no-lawn">The game didn’t load. Refresh the page to try again.</p>}
     </div>
   </article>;
 }

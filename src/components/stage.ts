@@ -1,14 +1,22 @@
 import * as THREE from "three";
 
-/** One WebGL canvas that only draws while it is on screen in a visible tab. Throws when WebGL is unavailable or software-only. */
-export function openStage(canvas: HTMLCanvasElement, hooks: {
+/** Throws without WebGL, and also when it would run on the processor, which is too slow to watch. */
+export function openWebGL(canvas: HTMLCanvasElement) {
+  // Ask on a spare canvas, because a refused one can no longer be drawn on in 2D.
+  const spare = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+  if (!spare) throw new Error("No graphics card for WebGL");
+  spare.getExtension("WEBGL_lose_context")?.loseContext();
+  return new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+}
+
+/** Runs one canvas, drawing only while it is on screen in a visible tab. Without a renderer the hooks paint it themselves. */
+export function openStage(canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer | null, hooks: {
   /** Size the picture. Runs on resize and when the resolution drops. */
   fit: (ratio: number) => void;
   /** Draw one frame, `dt` seconds after the last. */
   draw: (dt: number) => void;
   lost: () => void;
 }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
   let ratio = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
   let seen = false, ready = false, closed = false, held = false, frame = 0, last = 0, slow = 0;
   const live = () => ready && seen && !held && !document.hidden;
@@ -19,7 +27,7 @@ export function openStage(canvas: HTMLCanvasElement, hooks: {
     frame = live() ? requestAnimationFrame(tick) : 0;
     // About a second of missed frames lowers the resolution one step, never the frame rate.
     slow = Math.max(0, slow + (ms > 21 ? 2 : -1));
-    if (slow > 90 && ratio > .75) {
+    if (renderer && slow > 90 && ratio > .75) {
       slow = 0;
       ratio = ratio > 1 ? 1 : .75;
       hooks.fit(ratio);
@@ -53,13 +61,13 @@ export function openStage(canvas: HTMLCanvasElement, hooks: {
   canvas.addEventListener("webglcontextlost", hooks.lost, on);
 
   return {
-    renderer, on, fit,
+    on, fit,
     /** Freezes the picture without hiding it. */
     hold(value: boolean) { held = value; check(); },
     /** Compiles shaders off the main thread, so the page never freezes, then starts drawing. */
     async start(scene: THREE.Scene, camera: THREE.Camera) {
       fit();
-      await renderer.compileAsync(scene, camera);
+      await renderer?.compileAsync(scene, camera);
       if (closed) return;
       hooks.draw(0);
       ready = true;
@@ -80,8 +88,8 @@ export function openStage(canvas: HTMLCanvasElement, hooks: {
         material.map?.dispose();
         material.dispose();
       });
-      renderer.dispose();
-      renderer.forceContextLoss();
+      renderer?.dispose();
+      renderer?.forceContextLoss();
     },
   };
 }
