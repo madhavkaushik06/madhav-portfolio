@@ -75,11 +75,11 @@ h1 span, h2 span { color:var(--pollen) }
 .hero-foot { position:absolute;bottom:32px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;z-index:2;pointer-events:none }
 .hero-foot>* { pointer-events:auto;color:var(--second);font-size:.9375rem;line-height:1.4;min-height:44px;gap:12px }
 .explore svg { width:20px;height:20px }
-.flower-controls { display:flex;gap:24px }
+.flower-controls { display:flex;gap:12px }
 .hero-foot .explore,.flower-controls { color:var(--paper);text-shadow:0 0 12px var(--night),0 1px 3px var(--night) }
-.flower-controls button { gap:12px;min-height:44px }
+.flower-controls button { gap:4px;min-height:44px;padding-right:20px;border-radius:22px;background:var(--night) }
 .flower-controls svg { width:20px;height:20px;stroke-width:1.6 }
-.flower-controls .round { background:var(--night);color:var(--pollen) }
+.flower-controls .round { border-color:transparent;color:var(--pollen) }
 .turn-label,.lawn-stats strong { animation:turn .28s var(--curve) }
 .sections section { padding:var(--space) 0;border-top:1px solid var(--hair) }
 .about { display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:11% }
@@ -283,6 +283,7 @@ h1 span, h2 span { color:var(--pollen) }
   :root { --gutter:16px }
   .actions .button { font-size:.875rem;padding-inline:12px }
   .hero-foot>* { font-size:.8125rem }
+  .explore svg { display:none }
   .foot { font-size:.8125rem }
   .foot .flower { width:16px;height:16px }
 }

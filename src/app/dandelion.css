@@ -84,6 +84,8 @@
 }
 @media (max-width:480px) {
   .still-label { display:none }
-  .flower-controls { gap:12px }
+  .flower-controls { gap:8px }
+  .flower-controls button { padding-right:14px }
+  .flower-controls .still { padding:0;min-width:44px }
   .explore,.flower-controls { white-space:nowrap }
 }
