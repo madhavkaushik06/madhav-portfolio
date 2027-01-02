@@ -56,9 +56,10 @@ export default function DandelionHero({ mailto, intro }: { mailto: string; intro
 
   return <section className="hero" aria-label="Introduction">
     <div className="wrap hero-frame">
-      <div className="sky" aria-hidden="true"/>
-      <div ref={hills} className="hills" aria-hidden="true"/>
-      <div ref={night} className="nightfall" aria-hidden="true"/>
+      <div className="sky" aria-hidden="true">
+        <div ref={hills} className="hills"/>
+        <div ref={night} className="nightfall"/>
+      </div>
       <div className={`grass ${state}`} aria-hidden="true"/>
       <canvas ref={canvas} className={`dandelion ${state}`} aria-hidden="true"/>
       <div className="intro">

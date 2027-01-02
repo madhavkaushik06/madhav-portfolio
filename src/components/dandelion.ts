@@ -5,9 +5,11 @@ import { openStage } from "./stage";
 // One unit is the radius of the seed head. Seeds past HEAD are already airborne.
 const HEAD = 190;
 const LOOSE = 16;
-const HAIRS = 58;
-const BLADES = 620;
-const DISCS = 54;
+const HAIRS = 96;
+const BLADES = 720;
+const MOTES = 34;
+/** Seconds from one gust to the next. */
+const GUST = 10;
 const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 const hash = (i: number) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -16,10 +18,11 @@ const flight = /* glsl */`
   attribute vec4 aRnd;
   attribute float aLoose;
   uniform float uP, uTime, uWind, uDusk, uPokeOn;
+  uniform vec3 uGust; // number of the gust, seconds since it hit, share of seeds it takes
   uniform vec3 uPoke;
   uniform vec2 uText; // right and lower edge of the intro, in clip space
   varying float vAlpha;
-  varying vec3 vTone;
+  varying vec3 vTone, vSun;
   vec3 axis, place;
   float size, twist;
 
@@ -37,6 +40,13 @@ const flight = /* glsl */`
     float t = clamp((uP - leeward * .46 - aRnd.x * .12) / (.28 + aRnd.y * .14), 0., 1.);
     // A few seeds on the sheltered side always hold on.
     if (leeward > .6 && aRnd.z > .84) t = 0.;
+    // Every gust tears a different handful off. New ones fade in before the next.
+    float back = 1.;
+    bool blown = aLoose < .5 && t == 0. && fract(aRnd.w * 7.13 + aRnd.x * 3.7 + uGust.x * .618) < uGust.z;
+    if (blown) {
+      t = clamp((uGust.y - 1.3 * aRnd.y - .6 * leeward) / (3.4 + 1.6 * aRnd.z), 0., 1.);
+      if (uGust.y > 7.) { t = 0.; back = smoothstep(7.2 + aRnd.x, 8.6 + aRnd.x, uGust.y); }
+    }
     if (aLoose > .5) t = fract(aRnd.x + uTime * (.05 + .03 * aRnd.y));
 
     // Once free, the fruit's weight swings it below the parachute.
@@ -47,25 +57,21 @@ const flight = /* glsl */`
     twist = aRnd.y * 6.283 + t * 2.5 * aRnd.z;
 
     vec3 path = vec3(-1.9 - 1.9 * aRnd.y, .35 + 1.5 * aRnd.w - .7 * t, (aRnd.x - .42) * 4.4);
-    if (aLoose > .5) path = vec3(-1.3 - 3.2 * aRnd.y, .5 + 1.3 * aRnd.w, (aRnd.z - .45) * 4.2);
+    if (aLoose > .5 || blown) path = vec3(-1.3 - 3.2 * aRnd.y, .5 + 1.3 * aRnd.w, (aRnd.z - .62) * 3.6);
     path *= t * mix(.35, 1., t);
     path += vec3(sin(t * 6. + aRnd.x * 20.), .7 * cos(t * 5. + aRnd.w * 20.), 0.) * .13 * k;
     place = d * .78 * size + path;
-    vAlpha = (1. - smoothstep(.7, 1., t)) * (aLoose > .5 ? smoothstep(0., .1, t) : 1.);
+    vAlpha = back * (1. - smoothstep(.7, 1., t)) * (aLoose > .5 ? smoothstep(0., .1, t) : 1.);
     // Seeds dim as they pass behind the words.
     vec4 seen = projectionMatrix * modelViewMatrix * vec4(place, 1.);
     vec2 clear = smoothstep(vec2(-.06, -.25), vec2(.22, .05), vec2(seen.x / seen.w - uText.x, uText.y - seen.y / seen.w));
     vAlpha *= mix(1., mix(.1, 1., max(clear.x, clear.y)), k);
 
-    // Low sun behind the flower: gold through the rim, cool sky light on the front.
+    // Low sun behind the flower, on the right. The fluff shades itself, so the near left side stays dim.
     vec3 n = normalize(mat3(modelViewMatrix) * d);
-    float front = max(0., dot(n, normalize(vec3(-.25, .75, .6))));
-    float sun = max(0., dot(n, normalize(vec3(.55, -.25, -.55)))) + .8 * pow(1. - abs(n.z), 2.) * smoothstep(-.7, .6, n.x - n.y * .3);
-    vec2 glow = (modelViewMatrix * vec4(place, 1.)).xy - vec2(.75, -.6);
-    float through = exp(-dot(glow, glow) * .9);
-    vTone = vec3(.53, .53, .48) * (.42 + .72 * front) + vec3(1., .66, .28) * sun * .72 + vec3(.62, .33, .10) * through;
-    vTone /= max(1., vTone.r); // keeps bright seeds gold instead of clipping to lemon
-    vTone = mix(vTone, vec3(1., .84, .60), k * .85) * (1. - .3 * uDusk);
+    float lit = mix(smoothstep(-.75, .95, dot(n, normalize(vec3(.72, .12, -.5)))), .85, k);
+    vSun = vec3(1., .70, .37) * (.08 + 1.55 * lit) * (1. - .35 * uDusk);
+    vTone = (vec3(.37, .365, .325) + vec3(.17, .18, .18) * max(0., n.y)) * (1. - .35 * uDusk);
   }
   vec3 seed(vec3 v) {
     float c = cos(twist), s = sin(twist);
@@ -99,9 +105,13 @@ const hairMaterial = (shared: Record<string, THREE.IUniform>) => new THREE.Shade
       vec2 along = (b.xy / b.w - a.xy / a.w) * uView;
       along = length(along) > .01 ? normalize(along) : vec2(1., 0.);
       vec4 here = position.y < .5 ? a : b;
+      vec3 run = normalize((modelViewMatrix * vec4(seed(aTo) - seed(aFrom), 0.)).xyz);
+      // A thin fibre flares where it crosses the line between the sun and the lens.
+      float over = dot(run, normalize(vec3(.72, .12, -.5) + vec3(0., 0., 1.)));
+      vTone += vSun * (.32 + 1.5 * pow(1. - over * over, 9.));
       float fine = (position.y < .5 ? aHair.x : aHair.y) * uPixels * 7. / here.w;
-      float blur = max(0., abs(here.w - 6.35) - .35) * uPixels * .0042;
-      float wide = max(fine, 1.) + blur;
+      float blur = max(0., abs(1. / 6.3 - 1. / here.w) - .006) * uPixels * .16;
+      float wide = max(fine, .6) + blur;
       vAlpha *= min(1., fine / wide) * smoothstep(1.5, 3., here.w);
       vAcross = position.x;
       vTip = position.y < .5 ? aHair.z : aHair.w;
@@ -112,9 +122,10 @@ const hairMaterial = (shared: Record<string, THREE.IUniform>) => new THREE.Shade
     varying float vAlpha, vAcross, vTip;
     varying vec3 vTone;
     void main() {
-      vec3 c = mix(vec3(.55, .38, .18), vec3(1., .96, .88), smoothstep(.0, .6, vTip));
+      vec3 c = mix(vec3(.42, .30, .17), vec3(1., .985, .95), smoothstep(.1, .5, vTip));
       float edge = 1. - vAcross * vAcross;
-      gl_FragColor = vec4(c * vTone, vAlpha * edge * (1. - .5 * smoothstep(.75, 1., vTip)));
+      gl_FragColor = vec4(c * vTone, vAlpha * edge * (1. - .6 * smoothstep(.7, 1., vTip)));
+      #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
 });
@@ -127,17 +138,18 @@ function seedGeometry() {
     }
   };
   // The stalk has a slight bow.
-  ribbon([0, .2, 0], [.012, .48, .004], [.0056, .0042, 0, .2]);
-  ribbon([.012, .48, .004], [0, .78, 0], [.0042, .005, .2, .45]);
+  ribbon([0, .2, 0], [.012, .48, .004], [.0056, .0044, .06, .26]);
+  ribbon([.012, .48, .004], [0, .78, 0], [.0044, .0044, .26, .45]);
   for (let i = 0; i < HAIRS; i++) {
-    const a = i * GOLDEN + hash(i) * .5;
-    const open = 1.02 + .5 * hash(i + 50) - (i % 9 === 0 ? .4 : 0), bend = .1 + .3 * hash(i + 90);
-    const long = .2 + .07 * hash(i + 130), sway = (hash(i + 170) - .5) * .3;
+    const a = i * GOLDEN + hash(i) * .7, bent = i % 5 < 2;
+    const open = 1.0 + .62 * hash(i + 50) - (i % 7 === 0 ? .45 : 0), bend = (hash(i + 90) - .25) * .55;
+    const long = .19 + .09 * hash(i + 130), sway = (hash(i + 170) - .5) * .5, steps = bent ? 2 : 1;
+    const thick = .0013 + .0006 * hash(i + 210);
     let last = [0, .78, 0];
-    for (let k = 1; k <= 2; k++) {
-      const u = k / 2, r = long / 2, lean = open + bend * u, turn = a + sway * u;
+    for (let k = 1; k <= steps; k++) {
+      const u = k / steps, r = long / steps, lean = open + bend * u, turn = a + sway * u;
       const next = [last[0] + Math.cos(turn) * Math.sin(lean) * r, last[1] + Math.cos(lean) * r, last[2] + Math.sin(turn) * Math.sin(lean) * r];
-      ribbon(last, next, [.0032 - .0017 * (u - .5), .0032 - .0017 * u, .45 + .55 * (u - .5), .45 + .55 * u], k === 2);
+      ribbon(last, next, [thick, thick * .8, .45 + .55 * (u - 1 / steps), .45 + .55 * u], k === steps);
       last = next;
     }
   }
@@ -201,7 +213,7 @@ function bract(long: number, wide: number, flare: number) {
     x += Math.cos(fall) * long / 6; y -= Math.sin(fall) * long / 6;
     const w = wide * Math.pow(Math.sin(Math.PI * Math.min(.97, .2 + u * .8)), .8);
     for (const s of [-1, 0, 1]) {
-      pos.push(x - Math.abs(s) * .008, y, s * w);
+      pos.push(x - Math.abs(s) * w * .35, y, s * w);
       const c = mixed("#6f7a50", "#5d4a33", (u - .4) * 1.7).multiplyScalar(s ? .8 : 1);
       colour.push(c.r, c.g, c.b);
     }
@@ -238,55 +250,80 @@ const plot = /* glsl */`
   uniform float uTime, uWind, uDusk, uScroll, uPixels;
   vec3 rooted(float across, float z) {
     float far = (7. - z) / 7.;
-    return vec3((uPlot.x + across * uPlot.y * 1.06) * far, -uPlot.z * far + uScroll * .2 * (z + 2.2), z);
+    return vec3((uPlot.x + across * uPlot.y * 1.06) * far, -uPlot.z * far - .1 + uScroll * .2 * (z + 2.2), z);
   }
 `;
 
 function meadow(shared: Record<string, THREE.IUniform>) {
-  const corner: number[] = [], root = new Float32Array(BLADES * 4), look = new Float32Array(BLADES * 3);
-  for (let k = 0; k < 3; k++) {
-    const a = k / 3, b = (k + 1) / 3;
-    corner.push(-1, a, 0, 1, a, 0, k < 2 ? 1 : 0, b, 0);
-    if (k < 2) corner.push(-1, a, 0, 1, b, 0, -1, b, 0);
+  const corner: number[] = [], root = new Float32Array(BLADES * 4), look = new Float32Array(BLADES * 4), steps = 7;
+  for (let k = 0; k < steps; k++) {
+    const a = k / steps, b = (k + 1) / steps;
+    corner.push(-1, a, 0, 1, a, 0, k < steps - 1 ? 1 : 0, b, 0);
+    if (k < steps - 1) corner.push(-1, a, 0, 1, b, 0, -1, b, 0);
   }
   for (let i = 0; i < BLADES; i++) {
-    // Far blades first, so near ones are painted over them.
-    const z = -3.4 + 5.9 * Math.pow(i / BLADES, 1.25);
-    root.set([hash(i) * 2 - 1, z, (.3 + .52 * hash(i + 2000) ** 1.6) * (1 + .1 * z), (hash(i + 4000) - .5) * .7], i * 4);
-    look.set([hash(i + 6000), .011 + .012 * hash(i + 8000), hash(i + 9000)], i * 3);
+    // Far blades first, so near ones are painted over them. A few sit right against the lens.
+    const u = i / BLADES, z = u < .965 ? -4.6 + 5.5 * Math.pow(u / .965, 1.25) : 1.6 + (u - .965) * 55;
+    const fine = hash(i + 8000) ** 1.7;
+    root.set([hash(i) * 2 - 1, z, (.34 + .62 * hash(i + 2000) ** 1.8) * (z > 1.5 ? .8 : 1), (hash(i + 4000) - .5) * 2], i * 4);
+    look.set([hash(i + 6000), .008 + .024 * fine, hash(i + 9000), hash(i + 12000)], i * 4);
   }
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(corner, 3));
   g.setAttribute("aRoot", new THREE.InstancedBufferAttribute(root, 4));
-  g.setAttribute("aLook", new THREE.InstancedBufferAttribute(look, 3));
+  g.setAttribute("aLook", new THREE.InstancedBufferAttribute(look, 4));
   g.instanceCount = BLADES;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: /* glsl */`
-      attribute vec4 aRoot; attribute vec3 aLook;
-      varying vec3 vC; varying float vAcross, vA, vSoft;
+      attribute vec4 aRoot, aLook;
+      varying vec3 vC, vThrough; varying float vAcross, vA, vSoft, vUp, vTurn;
       ${plot}
+      // A blade rises, leans, then arches over under its own weight.
+      vec3 spine(float u, vec3 foot) {
+        float wave = sin(uTime * 1.25 + foot.x * 1.3 + foot.z * .7) * .5 + sin(uTime * 2.7 + aLook.x * 30.) * .2;
+        float lean = aRoot.w * (.16 + .5 * aLook.w * aLook.w) - uWind * 2.1 - .05 * wave;
+        float droop = (.1 + .55 * aLook.w) * aLook.w;
+        return foot + vec3(lean * u * u + aRoot.w * droop * .35 * u * u * u, aRoot.z * (u - droop * .42 * u * u * u), .12 * (aLook.x - .5) * u * u);
+      }
       void main() {
         float u = position.y;
-        vec3 p = rooted(aRoot.x, aRoot.y);
-        float wave = sin(uTime * 1.3 + p.x * 1.5 + p.z * .8) * .5 + sin(uTime * 2.9 + aLook.x * 30.) * .16;
-        p.x += (aRoot.w * .45 - uWind * 2.4 - .07 * wave) * u * u;
-        p.y += aRoot.z * u - abs(aRoot.w) * .1 * u * u;
-        float blur = max(0., abs(p.z - .6) - .5) * .011;
-        float w = aLook.y * (1. - u * .8);
-        p.x += position.x * (w + blur);
-        float sun = exp(-pow((p.x - 1.1) * .5, 2.));
-        vec3 tip = mix(vec3(.075, .125, .04), vec3(.52, .33, .07), sun * (.55 + .45 * aLook.x));
-        vC = mix(vec3(.006, .014, .009), tip, u * u) * (1. - .45 * uDusk) * (1. - .2 * max(0., p.z));
-        vA = w / (w + blur * .7);
+        vec3 foot = rooted(aRoot.x, aRoot.y), p = spine(u, foot), q = spine(u + .04, foot);
+        vec2 along = normalize(q.xy - p.xy);
+        // The blade twists as it rises, so it shows its flat side, then its edge.
+        vTurn = cos(aLook.z * 6.28 + u * (1.2 + 2.6 * aLook.x));
+        float w = aLook.y * smoothstep(0., .12, u + .05) * pow(1. - pow(u, 2.1), 1.15) * (.3 + .7 * abs(vTurn));
+        float far = 7. - p.z;
+        float blur = max(0., abs(1. / 6.3 - 1. / far) - .004) * far * .115;
+        p.xy += vec2(along.y, -along.x) * position.x * (w + blur);
+        float sun = exp(-pow((p.x - 1.3) * .42, 2.));
+        float old = smoothstep(.72, .95, aLook.x);
+        vec3 leaf = mix(vec3(.050, .078, .020), vec3(.17, .125, .055), old * .8) * (.7 + .6 * aLook.z);
+        vec3 glow = mix(vec3(.50, .52, .055), vec3(.72, .46, .15), max(old, smoothstep(.75, 1., u) * .7));
+        float open = smoothstep(.05, .85, u);
+        vC = leaf * (.1 + .9 * open) * (.55 + .75 * sun);
+        vThrough = glow * sun * open * open * (.16 + .84 * abs(vTurn)) * (.55 + .7 * aLook.z) * .62;
+        float dim = (1. - .5 * uDusk) * (p.z > 1.4 ? .5 : 1.);
+        vC *= dim; vThrough *= dim;
+        vA = w / (w + blur * .8);
         vSoft = blur / (w + blur);
-        vAcross = position.x;
+        vAcross = position.x; vUp = u;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: /* glsl */`
-      varying vec3 vC; varying float vAcross, vA, vSoft;
+      varying vec3 vC, vThrough; varying float vAcross, vA, vSoft, vUp, vTurn;
       void main() {
-        gl_FragColor = vec4(vC, vA * mix(1., 1. - vAcross * vAcross, vSoft));
+        float crisp = 1. - vSoft;
+        // Folded along the midrib: one half faces the light more than the other. Fine veins run its length.
+        float side = smoothstep(-.12, .12, vAcross * sign(vTurn));
+        float vein = .5 + .5 * sin(vAcross * 21.);
+        float rib = exp(-vAcross * vAcross * 90.);
+        vec3 c = vC * (1. + crisp * (.5 * side - .2)) + vThrough * (1. + crisp * (.55 * side - .3 - .22 * vein - .35 * rib));
+        // Sky light catches the glossy edge.
+        c += vec3(.10, .115, .105) * crisp * smoothstep(.55, .95, abs(vAcross)) * vUp * .5;
+        float edge = mix(smoothstep(1., .9, abs(vAcross)), 1. - vAcross * vAcross, smoothstep(0., .5, vSoft));
+        gl_FragColor = vec4(c, vA * edge);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   }));
@@ -294,48 +331,41 @@ function meadow(shared: Record<string, THREE.IUniform>) {
   return mesh;
 }
 
-/** Dandelions still in flower, far out of focus, and a little pollen in the light. */
-function glints(shared: Record<string, THREE.IUniform>) {
-  const spot = new Float32Array(DISCS * 4), kind = new Float32Array(DISCS * 2);
-  for (let i = 0; i < DISCS; i++) {
-    const pollen = i >= 20;
-    spot.set([hash(i + 11) * 2 - 1, pollen ? hash(i + 31) * 5 - 2.5 : hash(i + 31) * 2.4 - 3.4, pollen ? hash(i + 51) * 2.4 : .3 + .3 * hash(i + 51), pollen ? .007 + .009 * hash(i + 71) : .05 + .05 * hash(i + 71)], i * 4);
-    kind.set([pollen ? 1 : 0, hash(i + 91)], i * 2);
-  }
+/** Dust and pollen hanging in the light. Each speck is a soft lens disc, brightest against the sun. */
+function motes(shared: Record<string, THREE.IUniform>) {
+  const spot = new Float32Array(MOTES * 4);
+  for (let i = 0; i < MOTES; i++) spot.set([hash(i + 91), hash(i + 31) * 6 - 3, hash(i + 51) * 2.5, .003 + .004 * hash(i + 71)], i * 4);
   const quad = new THREE.PlaneGeometry(2, 2), g = new THREE.InstancedBufferGeometry();
   g.index = quad.index;
   g.setAttribute("position", quad.getAttribute("position"));
   g.setAttribute("aSpot", new THREE.InstancedBufferAttribute(spot, 4));
-  g.setAttribute("aKind", new THREE.InstancedBufferAttribute(kind, 2));
-  g.instanceCount = DISCS;
+  g.instanceCount = MOTES;
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    uniforms: shared, transparent: true, depthWrite: false,
+    uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */`
-      attribute vec4 aSpot; attribute vec2 aKind;
-      varying vec2 vAt; varying vec4 vC;
+      attribute vec4 aSpot;
+      varying vec2 vAt; varying float vA;
       ${plot}
       void main() {
-        float drift = fract(aKind.y + uTime * .018 * (.5 + aKind.y));
-        vec3 p = rooted(aKind.x > .5 ? 1.1 - 2.2 * drift : aSpot.x, aSpot.y);
-        p.y += aSpot.z + aKind.x * .14 * sin(uTime * .7 + aKind.y * 40.);
-        p.x -= (1. - aKind.x) * uWind * .9;
-        p.xy += position.xy * aSpot.w * vec2(1., mix(.78, 1., aKind.x));
-        float near = exp(-pow((p.x - 1.) * .45, 2.));
-        vC = mix(vec4(.86, .50, .05, .58), vec4(1., .74, .36, .75 * near * smoothstep(0., .1, drift) * smoothstep(1., .9, drift)), aKind.x);
-        vC.a *= 1. - .6 * uDusk;
+        float drift = fract(aSpot.x + uTime * .016 * (.5 + aSpot.x));
+        vec3 p = rooted(1.1 - 2.2 * drift, aSpot.y);
+        p.y += aSpot.z + .16 * sin(uTime * .6 + aSpot.x * 40.);
+        float far = 7. - p.z, blur = abs(1. / 6.3 - 1. / far) * far * .09, size = aSpot.w + blur;
+        p.xy += position.xy * size;
+        float near = exp(-pow((p.x - 1.) * .5, 2.));
+        vA = .9 * near * min(1., pow(aSpot.w / size, 1.3) * 2.) * smoothstep(0., .1, drift) * smoothstep(1., .9, drift) * (1. - .6 * uDusk);
         vAt = position.xy;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: /* glsl */`
-      varying vec2 vAt; varying vec4 vC;
+      varying vec2 vAt; varying float vA;
       void main() {
         float r = length(vAt);
-        gl_FragColor = vec4(vC.rgb * (.82 + .3 * r * r), vC.a * smoothstep(1., .72, r));
+        gl_FragColor = vec4(vec3(1., .78, .46) * (.8 + .3 * r * r), vA * smoothstep(1., .7, r));
         #include <colorspace_fragment>
       }`,
   }));
   mesh.frustumCulled = false;
-  mesh.renderOrder = -1;
   return mesh;
 }
 
@@ -344,12 +374,12 @@ type Parts = { canvas: HTMLCanvasElement; plant: HTMLElement; hero: HTMLElement;
 /** Draws the flower and its meadow, with the head centred on `plant`. */
 export async function growDandelion({ canvas, plant, hero, hills, night, paused, onChange, lost }: Parts) {
   const shared = {
-    uP: { value: 0 }, uTime: { value: 0 }, uWind: { value: 0 }, uDusk: { value: 0 }, uScroll: { value: 0 },
+    uP: { value: 0 }, uTime: { value: 0 }, uWind: { value: 0 }, uDusk: { value: 0 }, uGust: { value: new THREE.Vector3(0, 99, 0) }, uScroll: { value: 0 },
     uView: { value: new THREE.Vector2(1, 1) }, uPixels: { value: 1 }, uPlot: { value: new THREE.Vector3(0, 3, 1.4) },
     uPoke: { value: new THREE.Vector3(0, 0, 9) }, uPokeOn: { value: 0 }, uText: { value: new THREE.Vector2(-9, 9) },
   };
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, .1, 40);
+  const camera = new THREE.PerspectiveCamera(30, 1, 2, 30);
   camera.position.z = 7;
   const pane = plant.closest<HTMLElement>(".hero-frame")!;
 
@@ -364,17 +394,19 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
   const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
   const stage = openStage(canvas, { fit, draw, lost });
-  scene.add(new THREE.HemisphereLight("#c9d8d6", "#2a2a16", 1.5));
-  const sun = new THREE.DirectionalLight("#ffb45c", 4.2);
-  sun.position.set(4, .6, -2.2);
-  const sky = new THREE.DirectionalLight("#ffe9c8", 1.5);
+  stage.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  stage.renderer.toneMappingExposure = 1.15;
+  scene.add(new THREE.HemisphereLight("#b9c6bd", "#3a3a1c", 1.3));
+  const sun = new THREE.DirectionalLight("#ffb766", 7);
+  sun.position.set(5, 1, -2.6);
+  const sky = new THREE.DirectionalLight("#dfe6e0", .9);
   sky.position.set(-2, 4, 4);
   scene.add(sun, sky);
 
   const stalk = new THREE.Group();
   const head = new THREE.Group();
   stalk.add(head);
-  scene.add(stalk, meadow(shared), glints(shared));
+  scene.add(stalk, meadow(shared), motes(shared));
 
   const hairs = new THREE.Mesh(instance(seedGeometry()), hairMaterial(shared));
   hairs.frustumCulled = false;
@@ -392,13 +424,15 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
     vertexShader: `${flight}
       void main() {
         launch();
-        vTone *= .5 + .8 * max(0., dot(facing(normal), normalize(vec3(.4, .7, .6))));
+        vec3 face = facing(normal);
+        vTone = vTone * 1.6 + vSun * (.25 + max(0., dot(face, normalize(vec3(.85, .3, .1)))));
         gl_Position = projectionMatrix * modelViewMatrix * vec4(seed(position), 1.);
       }`,
     fragmentShader: `varying float vAlpha; varying vec3 vTone;
       void main() {
         if (vAlpha < .02) discard;
-        gl_FragColor = vec4(vec3(.42, .22, .085) * vTone, vAlpha);
+        gl_FragColor = vec4(vec3(.27, .15, .065) * vTone, vAlpha);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
   }));
@@ -422,9 +456,11 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
     p.value += (target - p.value) * (1 - Math.exp(-ms / (manual ? 420 : 90)));
     shared.uTime.value = clock;
 
-    // A steady breeze with a stronger gust every eight seconds or so.
-    const gust = Math.pow(Math.max(0, Math.sin(clock * .78 - .4)), 5);
-    const wind = .02 + .055 * Math.sin(clock * .95) + .018 * Math.sin(clock * 2.3 + 1) + .09 * gust;
+    // A breeze that never stops, and every ten seconds a gust that tears seeds loose. Every third one is big.
+    const beat = clock + GUST - 1.6, count = Math.floor(beat / GUST), since = beat - count * GUST;
+    shared.uGust.value.set(count, since, count === 0 ? 0 : count % 3 === 1 ? .42 : .15);
+    const gust = count ? Math.exp(-(((since - 1.1) / .95) ** 2)) * (count % 3 === 1 ? 1 : .65) : 0;
+    const wind = .02 + .05 * Math.sin(clock * .95) + .018 * Math.sin(clock * 2.3 + 1) + .15 * gust;
     shared.uWind.value = Math.max(0, wind);
 
     tiltX += (pointer.y * .4 - tiltX) * ease;
@@ -451,9 +487,13 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
     s.value += (scroll - s.value) * (1 - Math.exp(-ms / 110));
     if (Math.abs(s.value - was) > .0004) {
       shared.uDusk.value = s.value;
-      hills.style.transform = `translate3d(0,${(s.value * 7).toFixed(2)}%,0) scale(${(1 + s.value * .07).toFixed(4)})`;
       night.style.opacity = (s.value * .72).toFixed(3);
     }
+    // The camera drifts like a hand-held one, so near and far slide past each other.
+    const pan = .34 * Math.sin(clock * .23) + pointer.x * .12;
+    camera.position.set(pan, .07 * Math.sin(clock * .31), 7);
+    camera.lookAt(0, 0, 0);
+    hills.style.transform = `translate3d(${(pan * -2.2).toFixed(3)}%,${(s.value * 5).toFixed(2)}%,0) scale(${(1.06 + s.value * .07).toFixed(4)})`;
     stage.renderer.render(scene, camera);
   }
 

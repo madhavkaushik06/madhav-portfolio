@@ -47,16 +47,15 @@
   inset:0 calc((100vw - 100%)/-2);
   pointer-events:none;
 }
-.sky {
-  background:
-    radial-gradient(56% 84% at 78% 78%, #f7bd63 0, #e39a48 14%, #c47638 28%, rgba(158,90,48,.72) 42%, rgba(112,66,44,.42) 58%, rgba(66,52,44,.18) 77%, transparent 100%),
-    linear-gradient(#0a120f 0, #12302f 46%, #3f4a3d 82%);
-}
+.sky { overflow:hidden }
+.sky::before { content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(var(--night),transparent 24%) }
 .hills {
-  background:url(/dandelion/hills.svg) 50% 100%/max(100%,1400px) auto no-repeat;
-  transform-origin:70% 100%;
+  background:#0b100a url(/dandelion/backdrop.avif) 50% 50%/cover no-repeat;
+  transform:scale(1.06);
   will-change:transform;
 }
+/* Film grain. It also hides the steps in dark gradients. */
+.sky::after { content:"";position:absolute;inset:0;background:url(/dandelion/grain.png);opacity:.045 }
 .grass {
   background:url(/dandelion/grass.avif) 50% 100%/max(100%,1400px) auto no-repeat;
   z-index:1;
@@ -90,11 +89,9 @@
     min-height:clamp(276px,76vw,480px);
     margin-top:8px;
   }
-  .sky {
-    background:
-      radial-gradient(130% 46% at 74% 80%, #f7bd63 0, #e39a48 14%, #c47638 30%, rgba(158,90,48,.7) 48%, rgba(112,66,44,.36) 68%, transparent 100%),
-      linear-gradient(#0a120f 0, #12302f 52%, #3f4a3d 82%);
-  }
+  .hills { background-size:auto 128%;background-position:83% 0 }
+  /* The words sit above the flower here, so the light has to stay below them. */
+  .sky::before { background:linear-gradient(var(--night) 12%,rgba(10,18,15,.88) 46%,rgba(10,18,15,.5) 60%,transparent 76%) }
   .plant { width:min(81.5vw,clamp(258px,71vw,449px));left:50%;top:47% }
 }
 @media (max-width:480px) {

@@ -70,6 +70,7 @@ h1 span, h2 span { color:var(--pollen) }
 .hero-foot>* { pointer-events:auto;color:var(--second);font-size:.9375rem;line-height:1.4;min-height:44px;gap:12px }
 .explore svg { width:20px;height:20px }
 .flower-controls { display:flex;gap:24px }
+.hero-foot .explore,.flower-controls { color:var(--paper);text-shadow:0 0 12px var(--night),0 1px 3px var(--night) }
 .flower-controls button { gap:12px;min-height:44px }
 .flower-controls svg { width:20px;height:20px;stroke-width:1.6 }
 .flower-controls .round { background:var(--night);color:var(--pollen) }

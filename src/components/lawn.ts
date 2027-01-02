@@ -260,13 +260,13 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
 
   function draw(dt: number) {
     const still = calm.matches;
-    if (!still) time.value += dt;
+    time.value += dt;
     if (playing) {
       for (const w of grow(lawn, dt)) throwBits(new THREE.Vector3(w.x, 0, w.z), "seed");
       const s = Math.ceil(lawn.left);
       if (s !== second) {
         second = s;
-        if (!s) { playing = false; stage.hold(calm.matches); }
+        if (!s) playing = false;
         report({ left: s, pulled: lawn.pulled, spread: lawn.spread, over: !s });
       }
     }
@@ -382,7 +382,6 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
     e.preventDefault();
   }, on);
 
-  stage.hold(calm.matches);
   await stage.start(scene, camera);
 
   return {
@@ -394,7 +393,6 @@ export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) =>
       chosen = 0;
       playing = true;
       canvas.focus({ preventScroll: true });
-      stage.hold(false);
     },
     destroy: () => stage.close(scene),
   };
