@@ -1,22 +1,39 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { type Lawn, type Weed, DEEP, WIDE, grow, newLawn, pull, white } from "./lawnRules";
+import { openStage } from "./stage";
+import { LIMIT, type Lawn, type Weed, DEEP, WIDE, grow, newLawn, pull, white } from "./lawnRules";
 
 const W = WIDE * 2 + 1.1, D = DEEP * 2 + 1.1;
 const BACK = -D / 2;
 
-type Plant = { weed: Weed; root: THREE.Group; top: THREE.Group; flower: THREE.Object3D; puff: THREE.Object3D; pulled: number };
-type Bit = { mesh: THREE.Object3D; v: THREE.Vector3; life: number; span: number; fall: number };
+type Plant = { weed: Weed; root: THREE.Object3D; top: THREE.Object3D; stem: THREE.Object3D; flower: THREE.Object3D; puff: THREE.Object3D; pulled: number };
+type Bit = { seed: boolean; at: THREE.Object3D; v: THREE.Vector3; life: number; span: number; fall: number };
 type Report = { left: number; pulled: number; spread: number; over: boolean };
 
 const matte = (color: string) => new THREE.MeshStandardMaterial({ color, roughness: .92 });
+
+function tint(g: THREE.BufferGeometry, { r, g: green, b }: THREE.Color) {
+  const n = g.getAttribute("position").count;
+  return g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [r, green, b]).flat(), 3));
+}
+
+/** Turns pairs of points into slivers, because lines cannot be instanced meshes. */
+function slivers(points: number[], wide: number) {
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), side = new THREE.Vector3(), out: number[] = [];
+  for (let i = 0; i < points.length; i += 6) {
+    a.fromArray(points, i); b.fromArray(points, i + 3);
+    side.subVectors(b, a).cross(new THREE.Vector3(.3, .7, .64)).setLength(wide / 2);
+    out.push(...a.clone().add(side), ...a.sub(side), ...b);
+  }
+  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
+}
 
 function petals() {
   const all: THREE.BufferGeometry[] = [];
   for (let ring = 0; ring < 4; ring++) {
     const n = [20, 17, 13, 8][ring];
     for (let i = 0; i < n; i++) {
-      const petal = new THREE.BoxGeometry(.034, .012, .2 - ring * .036).translate(0, 0, .1 - ring * .016);
+      const petal = new THREE.PlaneGeometry(.036, .2 - ring * .036).rotateX(-Math.PI / 2).translate(0, 0, .1 - ring * .016);
       petal.rotateX(-.08 - ring * .32).rotateY((i + ring * .4) / n * Math.PI * 2).translate(0, ring * .014, 0);
       all.push(petal);
     }
@@ -37,7 +54,7 @@ function hairs() {
       points.push(...hub, ...tip);
     }
   }
-  return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
+  return slivers(points, .011);
 }
 
 function leaves() {
@@ -61,10 +78,10 @@ function leaves() {
   return mergeGeometries(all);
 }
 
-function grass(time: THREE.IUniform) {
-  const count = 15000;
+function grass(time: THREE.IUniform, weeds: THREE.IUniform) {
+  const count = 9500;
   const blade = new THREE.InstancedBufferGeometry();
-  blade.setAttribute("position", new THREE.Float32BufferAttribute([-.016, 0, 0, .016, 0, 0, -.01, .55, 0, .01, .55, 0, 0, 1, 0], 3));
+  blade.setAttribute("position", new THREE.Float32BufferAttribute([-.021, 0, 0, .021, 0, 0, -.014, .55, 0, .014, .55, 0, 0, 1, 0], 3));
   blade.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]);
   const at = new Float32Array(count * 4), tone = new Float32Array(count);
   for (let i = 0; i < count; i++) {
@@ -76,9 +93,9 @@ function grass(time: THREE.IUniform) {
   blade.instanceCount = count;
   const mesh = new THREE.Mesh(blade, new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { uTime: time },
+    uniforms: { uTime: time, uWeeds: weeds },
     vertexShader: /* glsl */`
-      attribute vec4 aAt; attribute float aTone; uniform float uTime; varying vec3 vC;
+      attribute vec4 aAt; attribute float aTone; uniform float uTime; uniform vec3 uWeeds[${LIMIT}]; varying vec3 vC;
       void main() {
         float h = position.y, s = sin(aAt.z), c = cos(aAt.z);
         vec3 p = vec3(position.x * c, h * aAt.w, position.x * s);
@@ -88,6 +105,11 @@ function grass(time: THREE.IUniform) {
         p += vec3(aAt.x, 0., aAt.y);
         float mown = step(.5, fract(aAt.x * .62 + .1));
         vC = mix(vec3(.020, .062, .022), mix(vec3(.10, .25, .055), vec3(.19, .36, .085), aTone), h) * (.84 + .26 * mown + .14 * gust * h);
+        // Soft shade beside each weed, on the side away from the sun.
+        for (int i = 0; i < ${LIMIT}; i++) {
+          vec2 d = aAt.xy - uWeeds[i].xy - vec2(.12, -.12);
+          vC *= 1. - .6 * uWeeds[i].z * exp(-dot(d, d) * 11.);
+        }
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
       }`,
     fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.);
@@ -103,7 +125,6 @@ function yard() {
   const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
     const mesh = new THREE.Mesh(g, m);
     mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
     all.add(mesh);
     return mesh;
   };
@@ -133,7 +154,8 @@ function yard() {
   part(new THREE.BoxGeometry(.36, .68, .05), matte("#35594a"), 0, .3, .41);
   part(new THREE.SphereGeometry(.022, 10, 8), matte("#ffda61"), .12, .3, .45);
   part(new THREE.BoxGeometry(.62, .07, .3), matte("#a8a292"), 0, .0, .54);
-  const glass = new THREE.MeshStandardMaterial({ color: "#ffdf8c", emissive: "#ffb84a", emissiveIntensity: .75, roughness: .5 });
+  const glass = matte("#ffdf8c");
+  glass.color.multiplyScalar(1.7);
   for (const x of [-.62, .62]) {
     part(new THREE.BoxGeometry(.42, .42, .04), trim, x, .5, .41);
     part(new THREE.BoxGeometry(.34, .34, .05), glass, x, .5, .415);
@@ -145,105 +167,98 @@ function yard() {
   for (const [x, y, z, r] of [[-2.45, 1.2, -.1, .56], [-2.1, .98, .02, .36], [-2.82, 1.0, .0, .38]] as const)
     add(new THREE.IcosahedronGeometry(r, 2), matte("#3f6b38"), x, y, BACK + z);
   for (const x of [-.02, 2.16]) add(new THREE.IcosahedronGeometry(.25, 2), matte("#4a7a3e"), x, .16, BACK + .14);
-  return all;
+  // Nothing here moves, so bake every part into one mesh with painted colours.
+  all.updateMatrixWorld(true);
+  const parts: THREE.BufferGeometry[] = [];
+  all.traverse(o => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld);
+    g.deleteAttribute("uv");
+    parts.push(tint(g, o.material.color));
+  });
+  return new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92 }));
 }
 
-/** Draws the lawn and runs rounds. Returns null when WebGL is unavailable. */
-export function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void) {
-  let renderer: THREE.WebGLRenderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  } catch {
-    return null;
-  }
+/** Draws the lawn and runs rounds. Throws when WebGL is unavailable. */
+export async function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void, lost: () => void) {
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 60);
+  const stage = openStage(canvas, { fit, draw, lost });
   scene.add(new THREE.HemisphereLight("#dfeee4", "#2c3a24", 1.5));
   const sun = new THREE.DirectionalLight("#ffe2ab", 3);
   sun.position.set(-4, 6, 4.5);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 4, bottom: -4 });
-  sun.shadow.normalBias = .03;
   scene.add(sun);
 
   const time = { value: 0 };
+  const shade = { value: Array.from({ length: LIMIT }, () => new THREE.Vector3()) };
   const world = new THREE.Group();
-  world.add(yard(), grass(time));
+  world.add(yard(), grass(time, shade));
   scene.add(world);
 
-  const shape = {
-    stem: new THREE.CylinderGeometry(.018, .024, 1, 7).translate(0, .5, 0),
-    petals: petals(), eye: new THREE.SphereGeometry(.07, 12, 8).scale(1, .5, 1),
-    hairs: hairs(), leaves: leaves(),
-    ring: new THREE.RingGeometry(.3, .345, 40).rotateX(-Math.PI / 2), dirt: new THREE.IcosahedronGeometry(.045, 0),
-    seed: new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(
-      [0, -.09, 0, 0, .03, 0, ...Array.from({ length: 7 }, (_, i) => [0, .03, 0, Math.cos(i * .9) * .07, .07, Math.sin(i * .9) * .07]).flat()], 3)),
+  // One instanced mesh per kind of part, refilled every frame. Pulled weeds fly off while new ones grow, hence the spare room.
+  const ROOM = LIMIT * 2, BITS = 120;
+  const many = (g: THREE.BufferGeometry, m: THREE.Material, n = ROOM) => {
+    const mesh = new THREE.InstancedMesh(g, m, n);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    world.add(mesh);
+    return mesh;
   };
-  const paint = {
-    stem: matte("#8fae52"), petals: matte("#ffd02e"), eye: matte("#f0a81c"), dirt: matte("#3b2818"),
-    leaves: new THREE.MeshStandardMaterial({ color: "#6fa544", roughness: .8, side: THREE.DoubleSide }),
-    hairs: new THREE.LineBasicMaterial({ color: "#fffaf0", transparent: true, opacity: .72 }),
-    ring: new THREE.MeshBasicMaterial({ color: "#ffda61", depthTest: false, transparent: true }),
+  const chalk = () => new THREE.MeshBasicMaterial({ color: "#fffaf0", transparent: true, opacity: .8, side: THREE.DoubleSide });
+  const kinds = {
+    stem: many(new THREE.CylinderGeometry(.018, .024, 1, 6, 1, true).translate(0, .5, 0), matte("#8fae52")),
+    leaves: many(leaves().translate(0, .05, 0), new THREE.MeshStandardMaterial({ color: "#6fa544", roughness: .8, side: THREE.DoubleSide })),
+    flower: many(mergeGeometries([
+      tint(petals().toNonIndexed(), new THREE.Color("#ffd02e")),
+      tint(new THREE.SphereGeometry(.07, 8, 6).scale(1, .5, 1).translate(0, .045, 0).toNonIndexed(), new THREE.Color("#f0a81c")),
+    ]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide })),
+    puff: many(hairs(), chalk()),
+    dirt: many(new THREE.IcosahedronGeometry(.045, 0), matte("#3b2818"), BITS),
+    seed: many(slivers([0, -.09, 0, 0, .03, 0, ...Array.from({ length: 7 }, (_, i) => [0, .03, 0, Math.cos(i * .9) * .07, .07, Math.sin(i * .9) * .07]).flat()], .012), chalk(), BITS),
   };
-  const ring = new THREE.Mesh(shape.ring, paint.ring);
+  const put = (mesh: THREE.InstancedMesh, at: THREE.Object3D) => { if (mesh.count < mesh.instanceMatrix.count) mesh.setMatrixAt(mesh.count++, at.matrixWorld); };
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.3, .345, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ffda61", depthTest: false, transparent: true }));
   ring.renderOrder = 5;
   ring.visible = false;
   world.add(ring);
 
   const plants = new Map<number, Plant>();
   const bits: Bit[] = [];
-  let lawn: Lawn = newLawn(), playing = false, seen = false, frame = 0, last = 0, second = -1;
+  let lawn: Lawn = newLawn(), playing = false, second = -1;
   let chosen = 0, keys = false, leanX = 0, leanY = 0;
   const pointer = new THREE.Vector2(), spot = new THREE.Vector3();
-  const wake = () => { if (!frame && seen) { last = performance.now(); frame = requestAnimationFrame(draw); } };
 
   function plant(weed: Weed) {
-    const root = new THREE.Group(), top = new THREE.Group(), flower = new THREE.Group();
-    const stem = new THREE.Mesh(shape.stem, paint.stem), puff = new THREE.LineSegments(shape.hairs, paint.hairs);
-    const head = new THREE.Mesh(shape.petals, paint.petals), eye = new THREE.Mesh(shape.eye, paint.eye), rosette = new THREE.Mesh(shape.leaves, paint.leaves);
+    // Never added to the scene: these only work out where each instance goes.
+    const root = new THREE.Object3D(), top = new THREE.Object3D(), stem = new THREE.Object3D(), flower = new THREE.Object3D(), puff = new THREE.Object3D();
     const tall = .42 + (weed.id % 5) * .045;
     stem.scale.y = tall;
-    eye.position.y = .045;
-    flower.add(head, eye);
-    flower.rotation.x = .38;
     flower.scale.setScalar(1.18);
     flower.position.y = puff.position.y = tall;
-    for (const m of [stem, head, rosette]) m.castShadow = true;
     top.add(stem, flower, puff);
-    rosette.position.y = .05;
-    root.add(rosette, top);
+    root.add(top);
     root.position.set(weed.x, 0, weed.z);
     root.rotation.y = (weed.id * 2.4) % 6.28;
-    flower.rotation.y = -root.rotation.y;
-    flower.rotation.order = "YXZ";
-    world.add(root);
-    plants.set(weed.id, { weed, root, top, flower, puff, pulled: 0 });
+    flower.rotation.set(.38, -root.rotation.y, 0, "YXZ");
+    plants.set(weed.id, { weed, root, top, stem, flower, puff, pulled: 0 });
   }
 
   function throwBits(p: THREE.Vector3, kind: "dirt" | "seed") {
     if (calm.matches) return;
     for (let i = 0; i < 9; i++) {
-      const mesh = kind === "dirt" ? new THREE.Mesh(shape.dirt, paint.dirt) : new THREE.LineSegments(shape.seed, paint.hairs);
-      const a = i * 2.4, seed = kind === "seed";
-      mesh.position.set(p.x + Math.cos(a) * .08, seed ? .6 : .08, p.z + Math.sin(a) * .08);
-      if (!seed) mesh.scale.setScalar(.5 + (i % 4) * .22);
-      world.add(mesh);
+      const at = new THREE.Object3D(), a = i * 2.4, seed = kind === "seed";
+      at.position.set(p.x + Math.cos(a) * .08, seed ? .6 : .08, p.z + Math.sin(a) * .08);
+      if (!seed) at.scale.setScalar(.5 + (i % 4) * .22);
       bits.push({
-        mesh, life: 0, span: seed ? 2 : .8, fall: seed ? -.12 : 7,
+        seed, at, life: 0, span: seed ? 2 : .8, fall: seed ? -.12 : 7,
         v: seed ? new THREE.Vector3(.5 + Math.cos(a) * .5, .35 + (i % 3) * .14, Math.sin(a) * .6) : new THREE.Vector3(Math.cos(a) * .9, 1.6 + (i % 3) * .5, Math.sin(a) * .9),
       });
     }
   }
 
-  function draw(now: number) {
-    frame = 0;
-    // Keep the round on real time even when a slow device drops frames.
-    const dt = Math.min(now - last, 250) / 1000;
-    last = now;
+  function draw(dt: number) {
     const still = calm.matches;
     if (!still) time.value += dt;
     if (playing) {
@@ -251,21 +266,25 @@ export function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void)
       const s = Math.ceil(lawn.left);
       if (s !== second) {
         second = s;
-        if (!s) playing = false;
+        if (!s) { playing = false; stage.hold(calm.matches); }
         report({ left: s, pulled: lawn.pulled, spread: lawn.spread, over: !s });
       }
     }
     for (const w of lawn.weeds) if (!plants.has(w.id)) plant(w);
     const alive = new Set(lawn.weeds.map(w => w.id));
+    for (const mesh of Object.values(kinds)) mesh.count = 0;
+    shade.value.forEach(s => s.setZ(0));
+    let dark = 0;
     for (const [id, p] of plants) {
       const up = Math.min(1, p.weed.age / .5);
       if (!alive.has(id)) {
         p.pulled += dt / (still ? .12 : .42);
         const t = p.pulled;
-        if (t >= 1) { world.remove(p.root); plants.delete(id); continue; }
+        if (t >= 1) { plants.delete(id); continue; }
         p.root.position.y = t * (2.3 - t) * 1.1;
         p.root.rotation.z = -t * 2.1;
         p.root.scale.setScalar(1.15 * (1 - t * t * t));
+        show(p);
         continue;
       }
       p.root.scale.setScalar(1.15 * (1 - Math.pow(1 - up, 3)));
@@ -274,15 +293,20 @@ export function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void)
       p.puff.visible = old;
       p.puff.scale.setScalar(Math.min(1, .55 + (p.weed.age - p.weed.ripe) * 2.4));
       p.top.rotation.z = Math.sin(time.value * 1.7 + p.weed.x * 1.3) * .07 + (old && !still ? Math.sin(time.value * 24) * .03 : 0);
+      shade.value[dark++]?.set(p.weed.x, p.weed.z, p.root.scale.x);
+      show(p);
     }
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i];
       b.life += dt;
       b.v.y -= b.fall * dt;
-      b.mesh.position.addScaledVector(b.v, dt);
-      b.mesh.rotation.x += dt * 2;
-      if (b.life > b.span || b.mesh.position.y < -.05) { world.remove(b.mesh); bits.splice(i, 1); }
+      b.at.position.addScaledVector(b.v, dt);
+      b.at.rotation.x += dt * 2;
+      if (b.life > b.span || b.at.position.y < -.05) { bits.splice(i, 1); continue; }
+      b.at.updateMatrixWorld();
+      put(b.seed ? kinds.seed : kinds.dirt, b.at);
     }
+    for (const mesh of Object.values(kinds)) mesh.instanceMatrix.needsUpdate = true;
     const mark = keys && playing ? plants.get(chosen) : undefined;
     ring.visible = !!mark;
     if (mark) ring.position.set(mark.weed.x, .2, mark.weed.z);
@@ -290,23 +314,27 @@ export function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void)
     leanX += ((still ? 0 : pointer.x) - leanX) * ease;
     leanY += ((still ? 0 : pointer.y) - leanY) * ease;
     world.rotation.set(leanY * .05, leanX * .13 - .1, 0);
-    renderer.render(scene, camera);
-    // Not wake(): that would restart the clock and drop the time spent drawing.
-    if (seen) frame = requestAnimationFrame(draw);
+    stage.renderer.render(scene, camera);
   }
 
-  function measure() {
+  function show(p: Plant) {
+    p.root.updateMatrixWorld();
+    put(kinds.stem, p.stem);
+    put(kinds.leaves, p.root);
+    put(p.flower.visible ? kinds.flower : kinds.puff, p.flower.visible ? p.flower : p.puff);
+  }
+
+  function fit(ratio: number) {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(w, h, false);
+    stage.renderer.setPixelRatio(ratio);
+    stage.renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Step back until the full width of the yard fits.
     const far = Math.max(11.4, 13.6 / camera.aspect);
     camera.position.set(0, far * .66, far * .78);
     camera.lookAt(0, .45, -.35);
     camera.updateProjectionMatrix();
-    wake();
   }
 
   function take(id: number) {
@@ -321,15 +349,14 @@ export function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void)
     let best = 0, reach = Math.max(38, box.width * .055);
     for (const p of plants.values()) {
       if (p.pulled) continue;
-      p.root.updateWorldMatrix(true, false);
-      spot.set(0, .32, 0).applyMatrix4(p.root.matrixWorld).project(camera);
+      spot.set(0, .32, 0).applyMatrix4(p.root.matrixWorld).applyMatrix4(world.matrixWorld).project(camera);
       const d = Math.hypot((spot.x + 1) / 2 * box.width - e.clientX + box.left, (1 - spot.y) / 2 * box.height - e.clientY + box.top);
       if (d < reach) { reach = d; best = p.weed.id; }
     }
     return best;
   }
 
-  const stop = new AbortController(), on = { signal: stop.signal };
+  const on = { signal: stage.on.signal };
   canvas.addEventListener("pointermove", e => {
     if (e.pointerType !== "mouse") return;
     const box = canvas.getBoundingClientRect();
@@ -355,37 +382,20 @@ export function openLawn(canvas: HTMLCanvasElement, report: (r: Report) => void)
     e.preventDefault();
   }, on);
 
-  const resize = new ResizeObserver(measure);
-  resize.observe(canvas);
-  const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; wake(); });
-  sight.observe(canvas);
+  stage.hold(calm.matches);
+  await stage.start(scene, camera);
 
   return {
     start() {
       lawn = newLawn();
-      for (const p of plants.values()) world.remove(p.root);
       plants.clear();
       // New rounds reuse ids, so nothing from the last one may linger.
       second = -1;
       chosen = 0;
       playing = true;
       canvas.focus({ preventScroll: true });
-      wake();
+      stage.hold(false);
     },
-    destroy() {
-      stop.abort();
-      resize.disconnect();
-      sight.disconnect();
-      seen = false;
-      cancelAnimationFrame(frame);
-      scene.traverse(o => {
-        if (!(o instanceof THREE.Mesh || o instanceof THREE.LineSegments)) return;
-        o.geometry.dispose();
-        (o.material as THREE.Material).dispose();
-      });
-      Object.values(shape).forEach(g => g.dispose());
-      Object.values(paint).forEach(m => m.dispose());
-      renderer.dispose();
-    },
+    destroy: () => stage.close(scene),
   };
 }

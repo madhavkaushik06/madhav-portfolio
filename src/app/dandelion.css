@@ -29,8 +29,41 @@
   touch-action:pan-y;
 }
 .plant:active { cursor:grabbing }
-/* Without WebGL, show the still picture. */
-.plant.flat { background:url(/dandelion/front.avif) center/contain no-repeat;cursor:default }
+/* A still of the flower shows at once, until the live one is ready or instead of it. */
+.poster {
+  position:absolute;
+  left:-18%;
+  top:-18%;
+  width:136%;
+  aspect-ratio:136/188;
+  background:url(/dandelion/poster.avif) center/100% 100% no-repeat;
+  pointer-events:none;
+  transition:opacity .5s var(--curve);
+}
+.plant.ready .poster { opacity:0 }
+.plant.flat { cursor:default }
+.sky,.hills,.nightfall,.grass {
+  position:absolute;
+  inset:0 calc((100vw - 100%)/-2);
+  pointer-events:none;
+}
+.sky {
+  background:
+    radial-gradient(56% 84% at 78% 78%, #f7bd63 0, #e39a48 14%, #c47638 28%, rgba(158,90,48,.72) 42%, rgba(112,66,44,.42) 58%, rgba(66,52,44,.18) 77%, transparent 100%),
+    linear-gradient(#0a120f 0, #12302f 46%, #3f4a3d 82%);
+}
+.hills {
+  background:url(/dandelion/hills.svg) 50% 100%/max(100%,1400px) auto no-repeat;
+  transform-origin:70% 100%;
+  will-change:transform;
+}
+.grass {
+  background:url(/dandelion/grass.avif) 50% 100%/max(100%,1400px) auto no-repeat;
+  z-index:1;
+  transition:opacity .5s var(--curve);
+}
+.grass.ready { opacity:0 }
+.nightfall { background:var(--night);opacity:0;will-change:opacity }
 
 .seed-burst {
   position:fixed;
@@ -57,5 +90,15 @@
     min-height:clamp(276px,76vw,480px);
     margin-top:8px;
   }
+  .sky {
+    background:
+      radial-gradient(130% 46% at 74% 80%, #f7bd63 0, #e39a48 14%, #c47638 30%, rgba(158,90,48,.7) 48%, rgba(112,66,44,.36) 68%, transparent 100%),
+      linear-gradient(#0a120f 0, #12302f 52%, #3f4a3d 82%);
+  }
   .plant { width:min(81.5vw,clamp(258px,71vw,449px));left:50%;top:47% }
+}
+@media (max-width:480px) {
+  .still-label { display:none }
+  .flower-controls { gap:12px }
+  .explore,.flower-controls { white-space:nowrap }
 }

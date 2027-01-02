@@ -15,35 +15,44 @@ function saveBest(n: number) {
 
 export default function LawnGame() {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const lawn = useRef<ReturnType<typeof openLawn>>(null);
+  const lawn = useRef<Awaited<ReturnType<typeof openLawn>>>(null);
   const [stage, setStage] = useState<"loading" | "idle" | "playing" | "over" | "flat">("loading");
   const [score, setScore] = useState({ left: ROUND, pulled: 0, spread: 0 });
   const [best, setBest] = useState(0);
 
   useEffect(() => {
     let gone = false;
-    // Wait until the lawn is close before loading the 3D code for it.
-    const near = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
+    // Starting WebGL stalls for a moment, so do it while the visitor reads the first screen, or when the lawn is close.
+    const load = () => {
       near.disconnect();
-      import("./lawn").then(({ openLawn }) => {
+      clearTimeout(soon);
+      import("./lawn").then(async ({ openLawn }) => {
         if (gone) return;
         setBest(readBest());
-        lawn.current = openLawn(canvas.current!, ({ over, ...now }) => {
+        const opened = await openLawn(canvas.current!, ({ over, ...now }) => {
           setScore(now);
           if (!over) return;
           setStage("over");
           const top = Math.max(readBest(), now.pulled);
           saveBest(top);
           setBest(top);
+        }, () => {
+          lawn.current?.destroy();
+          lawn.current = null;
+          setStage("flat");
         });
-        setStage(lawn.current ? "idle" : "flat");
-      }).catch(() => setStage("flat"));
-    }, { rootMargin: "800px" });
+        if (gone) return opened.destroy();
+        lawn.current = opened;
+        setStage("idle");
+      }).catch(() => { if (!gone) setStage("flat"); });
+    };
+    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); }, { rootMargin: "800px" });
+    const soon = setTimeout(load, 2500);
     near.observe(canvas.current!);
     return () => {
       gone = true;
       near.disconnect();
+      clearTimeout(soon);
       lawn.current?.destroy();
       lawn.current = null;
     };

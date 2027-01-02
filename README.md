@@ -4,7 +4,8 @@ Live at [madhav-portfolio-26ud.vercel.app](https://madhav-portfolio-26ud.vercel.
 
 Built with Next.js, TypeScript and Three.js.
 
-- **3D dandelion** (`src/components/dandelion.ts`): 190 instanced seeds with tapered hairs and camera-style focus. Drag to turn it, click or scroll to scatter the seeds. The flight runs in the vertex shader.
+- **3D dandelion** (`src/components/dandelion.ts`): a flower in a meadow at sunset, with a breeze that never stops. Drag to turn it, click or scroll to scatter the seeds. The flight runs in the vertex shader.
+- **Shared 3D stage** (`src/components/stage.ts`): pauses drawing off screen or in a hidden tab, lowers the resolution if frames drop, and frees everything on unmount.
 - **Weed the lawn** (`src/components/lawn.ts`): a 30-second game. Pull each weed before it goes to seed and spreads. The rules are in `lawnRules.ts`, separate from the drawing, with tests.
 - **Content** (`src/app/profile.ts`): jobs, schools, projects and certificates.
 

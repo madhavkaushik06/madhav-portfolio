@@ -69,8 +69,10 @@ h1 span, h2 span { color:var(--pollen) }
 .hero-foot { position:absolute;bottom:32px;left:0;right:0;display:flex;align-items:center;justify-content:space-between;z-index:2;pointer-events:none }
 .hero-foot>* { pointer-events:auto;color:var(--second);font-size:.9375rem;line-height:1.4;min-height:44px;gap:12px }
 .explore svg { width:20px;height:20px }
-.breeze svg { width:20px;height:20px;stroke-width:1.6 }
-.breeze .round { background:var(--night);color:var(--pollen) }
+.flower-controls { display:flex;gap:24px }
+.flower-controls button { gap:12px;min-height:44px }
+.flower-controls svg { width:20px;height:20px;stroke-width:1.6 }
+.flower-controls .round { background:var(--night);color:var(--pollen) }
 .turn-label,.lawn-stats strong { animation:turn .28s var(--curve) }
 .sections section { padding:var(--space) 0;border-top:1px solid var(--hair) }
 .about { display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:11% }
@@ -158,12 +160,12 @@ h1 span, h2 span { color:var(--pollen) }
 .foot a { color:var(--second);min-height:44px }
 .foot .flower { width:20px;height:20px }
 @media (hover:hover) {
-  .navigation a:hover,.contact-links a:hover,.foot a:hover,.explore:hover,.breeze:hover,.mail-line>a:hover,.job button:hover .employer { color:var(--pollen) }
+  .navigation a:hover,.contact-links a:hover,.foot a:hover,.explore:hover,.flower-controls button:hover,.mail-line>a:hover,.job button:hover .employer { color:var(--pollen) }
   .mark:hover .flower,.foot a:hover .flower { transform:rotate(90deg) }
   .button.primary:not(:disabled):hover { background:#ffe488 }
-  .outline:hover,.round:hover,.breeze:hover .round,.job button:hover .expander { border-color:rgba(245,245,223,.54);background-color:var(--leaf) }
+  .outline:hover,.round:hover,.flower-controls button:hover .round,.job button:hover .expander { border-color:rgba(245,245,223,.54);background-color:var(--leaf) }
   .job button[aria-expanded=true]:hover .expander { background-color:var(--pollen) }
-  .breeze:hover .round { transform:perspective(300px) rotateY(-16deg) }
+  .flower-controls button:hover .round { transform:perspective(300px) rotateY(-16deg) }
 }
 @keyframes entrance { from {opacity:0;transform:translateY(10px)} to {opacity:1;transform:translateY(0)} }
 @keyframes panel { from {opacity:0;transform:perspective(960px) rotateX(-40deg)} to {opacity:1;transform:perspective(960px) rotateX(0deg)} }
