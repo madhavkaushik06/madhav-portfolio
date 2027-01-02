@@ -1,4 +1,4 @@
-/* The route and flower share the same warm pollen accent. */
+/* The lawn and flower share the same warm pollen accent. */
 :root {
   color-scheme:dark;
   --night:#0a120f;
@@ -18,7 +18,7 @@ html,body,h1,h2,h3,p,ul,figure,dl,dd { margin:0;padding:0 }
 html { scroll-behavior:smooth;scroll-padding-top:var(--header);background:var(--night);scrollbar-color:#425145 var(--night) }
 body { font:400 1.0625rem/1.6 var(--sans),sans-serif;color:var(--paper);-webkit-font-smoothing:antialiased }
 h1,h2,h3 { font-weight:400;line-height:1.06;text-wrap:balance }
-h1,h2,.mark,.route-stats strong,.route-info h3,.mail-line>a { font-family:var(--display),serif }
+h1,h2,.mark,.lawn-stats strong,.lawn-info h3,.mail-line>a { font-family:var(--display),serif }
 h2 { font-size:clamp(3.25rem,5.6vw,6rem);letter-spacing:-.036em;line-height:1.04;margin-bottom:48px }
 h3 { font-size:clamp(1.375rem,2.1vw,2rem);letter-spacing:-.025em;line-height:1.25 }
 p { color:var(--second);text-wrap:pretty }
@@ -71,7 +71,7 @@ h1 span, h2 span { color:var(--pollen) }
 .explore svg { width:20px;height:20px }
 .breeze svg { width:20px;height:20px;stroke-width:1.6 }
 .breeze .round { background:var(--night);color:var(--pollen) }
-.turn-label,.route-stats strong { animation:turn .28s var(--curve) }
+.turn-label,.lawn-stats strong { animation:turn .28s var(--curve) }
 .sections section { padding:var(--space) 0;border-top:1px solid var(--hair) }
 .about { display:grid;grid-template-columns:1.3fr 1fr;align-items:center;gap:11% }
 .about h2 { margin-bottom:32px }
@@ -126,19 +126,27 @@ h1 span, h2 span { color:var(--pollen) }
 .projects article { display:grid;grid-template-columns:1fr 1.5fr .8fr;gap:48px;padding:32px 0;align-items:baseline;border-top:1px solid var(--hair) }
 .projects .meta { text-align:right }
 .projects p { max-width:35em }
-.planner { margin-top:48px;padding-top:64px;border-top:1px solid var(--hair);display:grid;grid-template-columns:1fr 1.28fr;gap:8%;align-items:center }
-.route-info h3 { font-size:clamp(3rem,4.6vw,5.5rem);line-height:1;margin-bottom:24px;letter-spacing:-.03em }
-.route-info p+p { margin-top:12px }
-.route-stats { display:flex;align-items:center;gap:32px;margin:32px 0 12px;font-size:1rem;color:var(--second);font-variant-numeric:tabular-nums }
-.route-stats strong { display:inline-block;color:var(--paper);font-size:clamp(2.75rem,4.8vw,5rem);font-weight:400;line-height:1;letter-spacing:-.025em;margin-right:4px }
-.saving { font-size:.9375rem;color:var(--pollen);margin-bottom:32px }
-.board { background:#1a2a23;border-radius:16px;overflow:hidden;position:relative }
+.lawn { margin-top:48px;padding-top:64px;border-top:1px solid var(--hair);display:grid;grid-template-columns:1fr 1.28fr;gap:8%;align-items:center }
+.lawn-info h3 { font-size:clamp(3rem,4.6vw,5.5rem);line-height:1;margin-bottom:24px;letter-spacing:-.03em }
+.lawn-info p+p { margin-top:12px }
+.lawn-stats { display:flex;align-items:center;gap:32px;margin:32px 0 12px;font-size:1rem;color:var(--second);font-variant-numeric:tabular-nums }
+.lawn-stats strong { display:inline-block;color:var(--paper);font-size:clamp(2.75rem,4.8vw,5rem);font-weight:400;line-height:1;letter-spacing:-.025em;margin-right:4px }
+.verdict { font-size:.9375rem;color:var(--pollen);margin-bottom:32px }
+.board canvas { position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:manipulation }
+.board canvas:focus-visible { outline:2px solid var(--pollen);outline-offset:-4px;border-radius:inherit }
+.no-lawn { position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center }
+.shot { perspective:1400px;display:block }
+.shot-screen { position:relative;display:block;transform-style:preserve-3d;transform:rotateX(calc(7deg + var(--pitch,0deg))) rotateY(calc(-15deg + var(--yaw,0deg)));transition:transform .3s var(--curve) }
+.shot img { display:block;width:100%;height:auto;border-radius:12px;border:1px solid rgba(226,239,221,.2) }
+/* Stacked copies of the outline give the screen a solid edge. */
+.shot-screen i { position:absolute;inset:0;border-radius:12px;background:#26362d;border:1px solid #33463b;transform:translateZ(calc(var(--n)*-3px)) }
+.projects .with-shot { grid-template-columns:1fr 1.25fr;grid-template-areas:"name shot" "text shot" "tools shot";grid-template-rows:auto auto 1fr;gap:16px 8%;padding-block:56px }
+.with-shot>div { grid-area:name }
+.with-shot>p { grid-area:text }
+.projects .with-shot .meta { grid-area:tools;text-align:left }
+.with-shot .shot { grid-area:shot;align-self:center }
+.board { background:linear-gradient(#22352d,#16231d);aspect-ratio:1.22;border-radius:16px;overflow:hidden;position:relative }
 .board::after { content:"";position:absolute;inset:0;border:1px solid var(--hair);border-radius:inherit;pointer-events:none }
-.map { width:100%;display:block;cursor:crosshair;touch-action:manipulation }
-.map-base { position:absolute;inset:0;pointer-events:none }
-.map:not(.map-base) { position:relative }
-.trace { stroke-dasharray:1;animation:draw .42s var(--curve) }
-.bloom { animation:plant .32s var(--curve) }
 #contact h2 { font-size:clamp(4.5rem,10.5vw,12rem);margin-bottom:24px }
 #contact p { font-size:clamp(1.0625rem,1.5vw,1.25rem) }
 .mail-line { display:flex;align-items:center;gap:24px;margin-top:48px;flex-wrap:wrap }
@@ -162,8 +170,6 @@ h1 span, h2 span { color:var(--pollen) }
 @keyframes unfold { from {opacity:0;transform:perspective(1400px) rotateY(var(--fold)) translateZ(-180px)} to {opacity:1;transform:perspective(1400px) rotateY(0) translateZ(0)} }
 @keyframes dim { from {opacity:0} to {opacity:1} }
 @keyframes turn { from {transform:perspective(440px) rotateX(-76deg);opacity:0} to {transform:perspective(440px) rotateX(0);opacity:1} }
-@keyframes draw { from {stroke-dashoffset:1} to {stroke-dashoffset:0} }
-@keyframes plant { from {opacity:.2;transform:translateY(-16px) scale(.5)} to {opacity:1;transform:translateY(0) scale(1)} }
 
 @media (min-width:941px) and (max-height:780px) {
   :root { --header:72px }
@@ -175,7 +181,7 @@ h1 span, h2 span { color:var(--pollen) }
 }
 @media (max-width:1120px) {
   :root { --gutter:5.6vw }
-  .planner,.split,.about,.skills { gap:5% }
+  .lawn,.split,.about,.skills { gap:5% }
   .job button { gap:16px }
   .projects article { gap:24px }
   .intro p { font-size:1.0625rem }
@@ -191,9 +197,9 @@ h1 span, h2 span { color:var(--pollen) }
   .intro { width:49% }
   h1 { font-size:min(13.4vw,16svh) }
   .gallery { gap:12px;aspect-ratio:1.55 }
-  .split,.planner { grid-template-columns:1fr;gap:36px }
-  .planner { gap:32px }
-  .route-info { max-width:36rem }
+  .split,.lawn { grid-template-columns:1fr;gap:36px }
+  .lawn { gap:32px }
+  .lawn-info { max-width:36rem }
   .board { max-width:640px;width:100%;justify-self:center }
   .about { grid-template-columns:1.25fr 1fr }
   .projects article { grid-template-columns:1fr 1.5fr;gap:12px 32px }
@@ -240,11 +246,14 @@ h1 span, h2 span { color:var(--pollen) }
   .skills dd { padding:8px 0 }
   .projects article { gap:12px;padding-block:24px }
   .projects .meta { grid-column:1 }
-  .planner { margin-top:16px;padding-top:40px }
-  .projects p,.route-info p {font-size:1rem}
-  .route-info h3 { margin-bottom:20px }
-  .route-stats { gap:24px;margin-top:20px }
-  .saving { margin-bottom:20px }
+  .projects .with-shot { grid-template-columns:1fr;grid-template-areas:"shot" "name" "text" "tools";grid-template-rows:none;gap:12px;padding-block:32px }
+  .with-shot .shot { margin-bottom:16px }
+  .board { aspect-ratio:1 }
+  .lawn { margin-top:16px;padding-top:40px }
+  .projects p,.lawn-info p {font-size:1rem}
+  .lawn-info h3 { margin-bottom:20px }
+  .lawn-stats { gap:24px;margin-top:20px }
+  .verdict { margin-bottom:20px }
   .board { border-radius:12px }
   #contact h2 { font-size:clamp(4rem,13vw,6.25rem);margin-bottom:16px }
   .mail-line { margin-top:24px;gap:16px }
@@ -320,9 +329,9 @@ h1 span, h2 span { color:var(--pollen) }
   .actions .button:has(.keycap) { --key-x:12px;--key-size:.875rem }
 }
 @media (prefers-reduced-motion:reduce) {
-  .intro, .trace, .bloom, .turn-label, .route-stats strong, .viewer::backdrop, .viewer figure,
+  .intro, .turn-label, .lawn-stats strong, .viewer::backdrop, .viewer figure,
   .job-detail, .navigation.open { animation:none }
-  .photo img, .photo .photo-surface { transition-duration:.15s }
+  .photo img, .photo .photo-surface, .shot-screen { transition-duration:.15s }
   .mark .flower, .expander { transition:none }
   .mark:hover .flower, .foot a:hover .flower { transform:none }
 }

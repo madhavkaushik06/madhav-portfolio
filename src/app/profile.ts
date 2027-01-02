@@ -144,6 +144,8 @@ export const projects = [
     desc: "I built a practice app for Alberta diploma exams. Students can pick a unit, ask for a hint, check the explanation and come back to their progress.",
     href: "https://github.com/madhavkaushik06/diplomaspark",
     link: "View source",
+    shot: "/diplomaspark.webp",
+    shotAlt: "DiplomaSpark home page with a glass prism splitting light and a list of Alberta diploma courses",
   },
   {
     title: "WeedOutYEG",

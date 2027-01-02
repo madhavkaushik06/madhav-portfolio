@@ -88,7 +88,7 @@ export default function Motion() {
     function activate(e: MouseEvent) {
       if (!(e.target instanceof Element) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const el = e.target.closest<HTMLElement>("button,a[href]");
-      if (!el || el.matches(":disabled,.seed-head")) return;
+      if (!el || el.matches(":disabled")) return;
       const href = el.getAttribute("href");
       const target = href?.startsWith("#") && document.getElementById(href.slice(1));
       const calm = reduced();

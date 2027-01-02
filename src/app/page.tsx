@@ -4,7 +4,8 @@ import DandelionHero from "@/components/DandelionHero";
 import CopyEmail from "@/components/CopyEmail";
 import Experience from "@/components/Experience";
 import Gallery from "@/components/Gallery";
-import RoutePlanner from "@/components/RoutePlanner";
+import LawnGame from "@/components/LawnGame";
+import ProjectShot from "@/components/ProjectShot";
 import { credentials, currentRoles, earlierRoles, profile, projects, schools, skills } from "./profile";
 
 const mailto = `mailto:${profile.email}`;
@@ -32,8 +33,8 @@ export default function Home() {
               <h2>About me</h2>
               <p>I started WeedOutYEG in Edmonton in 2024. I quoted each job, planned the route and pulled the weeds myself. In six months of summer work, the business brought in over $10,000 and earned more than 50 five-star reviews.</p>
               <p>Today I’m a managing partner and owner at Little Caesars Pizza in Beaumont and Quiznos in Spruce Grove. I train staff, plan shifts and keep an eye on costs. At Quiznos, I also work with schools to get lunch orders there before the bell.</p>
-              <p>I study computer science at MacEwan University. I built a route planner to answer a question from my first summer in business. How much driving could I save by visiting the same lawns in a different order?</p>
-              <a className="text-link" href="#planner">Try my route planner</a>
+              <p>I study computer science at MacEwan University, where I made the Dean’s List in 2024–25. I also turned my summer job into a small 3D game. See how many weeds you can pull in 30 seconds.</p>
+              <a className="text-link" href="#lawn">Play the lawn game</a>
             </div>
             <Gallery portrait photos={[{ src:"/me4.jpeg", alt:"Madhav smiling indoors" }]}/>
           </section>
@@ -41,7 +42,7 @@ export default function Home() {
           <section id="experience" tabIndex={-1}>
             <div className="split">
               <div data-arrive=""><h2>Experience</h2><p className="meta">Current roles in Alberta</p></div>
-              <Experience jobs={currentRoles}/>
+              <Experience jobs={currentRoles} expanded/>
             </div>
             <div className="split career">
               <h3 className="subhead">Earlier roles</h3>
@@ -65,7 +66,7 @@ export default function Home() {
                   <p>{school.program}</p>
                   {school.detail && <p className="honours">{school.detail}</p>}
                   {school.description && <p className="activities">{school.description}</p>}
-                  {school.offers && <details><summary>University offers</summary><p>{school.offers}</p></details>}
+                  {school.offers && <details open><summary>University offers</summary><p>{school.offers}</p></details>}
                 </article>)}
             </div>
           </section>
@@ -94,7 +95,8 @@ export default function Home() {
             <h2 data-arrive="">Projects</h2>
             <div className="projects">
               {projects.map(p =>
-                <article key={p.title}>
+                <article key={p.title} className={p.shot ? "with-shot" : undefined}>
+                  {p.shot && <ProjectShot src={p.shot} alt={p.shotAlt}/>}
                   <div>
                     <h3>{p.title}</h3>
                     {p.href && <a className="text-link" href={p.href} target="_blank" rel="noreferrer">{p.link}</a>}
@@ -103,7 +105,7 @@ export default function Home() {
                   <span className="meta">{p.tools}</span>
                 </article>)}
             </div>
-            <RoutePlanner/>
+            <LawnGame/>
           </section>
 
           <section id="photos" tabIndex={-1}>

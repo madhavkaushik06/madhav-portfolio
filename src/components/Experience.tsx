@@ -10,8 +10,8 @@ type Job = {
   points: string[];
 };
 
-export default function Experience({ jobs }: { jobs: Job[] }) {
-  const [opened, setOpened] = useState<number[]>([]);
+export default function Experience({ jobs, expanded: open = false }: { jobs: Job[]; expanded?: boolean }) {
+  const [opened, setOpened] = useState<number[]>(() => open ? jobs.map((_, i) => i) : []);
   const group = useId();
   return <div className="jobs">
     {jobs.map((job, i) => {
