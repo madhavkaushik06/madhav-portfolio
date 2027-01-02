@@ -1,38 +1,40 @@
 import * as THREE from "three";
 
-/** Throws without WebGL, and also when it would run on the processor, which is too slow to watch. */
-export function openWebGL(canvas: HTMLCanvasElement) {
+/** Whether 3D runs on a graphics card. Without one the processor draws it, which works but leaves less to spend. */
+export function hasCard() {
   // Ask on a spare canvas, because a refused one can no longer be drawn on in 2D.
   const spare = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
-  if (!spare) throw new Error("No graphics card for WebGL");
-  spare.getExtension("WEBGL_lose_context")?.loseContext();
-  return new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
+  spare?.getExtension("WEBGL_lose_context")?.loseContext();
+  return !!spare;
 }
 
-/** Runs one canvas, drawing only while it is on screen in a visible tab. Without a renderer the hooks paint it themselves. */
-export function openStage(canvas: HTMLCanvasElement, renderer: THREE.WebGLRenderer | null, hooks: {
+/** Runs one canvas, drawing only while it is on screen in a visible tab. */
+export function openStage(canvas: HTMLCanvasElement, card: boolean, hooks: {
   /** Size the picture. Runs on resize and when the resolution drops. */
   fit: (ratio: number) => void;
-  /** Draw one frame, `dt` seconds after the last. */
-  draw: (dt: number) => void;
+  /** Draw one frame, `dt` seconds after the last. While held, returning false lets the loop sleep. */
+  draw: (dt: number) => boolean | void;
+  /** Frames are dropping, so draw less. Returns whether anything could go. */
+  simplify?: () => boolean;
   lost: () => void;
 }) {
-  let ratio = Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
+  // Without a card, high-density screens get as many pixels as the processor can fill.
+  let ratio = Math.min(devicePixelRatio, !card ? Math.max(1, Math.sqrt(2.3e6 / innerWidth / innerHeight)) : matchMedia("(pointer: coarse)").matches ? 1.5 : 2);
   let seen = false, ready = false, closed = false, held = false, frame = 0, last = 0, slow = 0;
-  const live = () => ready && seen && !held && !document.hidden;
+  const live = () => ready && seen && !document.hidden;
 
   function tick(now: number) {
     const ms = now - last;
     last = now;
-    frame = live() ? requestAnimationFrame(tick) : 0;
-    // About a second of missed frames lowers the resolution one step, never the frame rate.
-    slow = Math.max(0, slow + (ms > 21 ? 2 : -1));
-    if (renderer && slow > 90 && ratio > .75) {
+    // When one frame in ten keeps coming late, detail goes first, then resolution, but never below one pixel per pixel.
+    slow = Math.max(0, slow + (ms > 21 ? 9 : -1));
+    if (slow > 270) {
       slow = 0;
-      ratio = ratio > 1 ? 1 : .75;
-      hooks.fit(ratio);
+      if (!hooks.simplify?.() && ratio > 1) hooks.fit(ratio = Math.max(1, ratio - .5));
     }
-    hooks.draw(Math.min(ms, 250) / 1000);
+    // A frame's own time can be a little before the moment it was asked for.
+    const moving = hooks.draw(Math.max(0, Math.min(ms, 250)) / 1000);
+    frame = live() && (!held || moving) ? requestAnimationFrame(tick) : 0;
   }
   function wake() {
     if (frame || !live()) return;
@@ -61,11 +63,11 @@ export function openStage(canvas: HTMLCanvasElement, renderer: THREE.WebGLRender
   canvas.addEventListener("webglcontextlost", hooks.lost, on);
 
   return {
-    on, fit,
+    on, fit, wake,
     /** Freezes the picture without hiding it. */
-    hold(value: boolean) { held = value; check(); },
+    hold(value: boolean) { held = value; wake(); },
     /** Compiles shaders off the main thread, so the page never freezes, then starts drawing. */
-    async start(scene: THREE.Scene, camera: THREE.Camera) {
+    async start(renderer: THREE.WebGLRenderer | null, scene: THREE.Scene, camera: THREE.Camera) {
       fit();
       await renderer?.compileAsync(scene, camera);
       if (closed) return;
@@ -73,7 +75,7 @@ export function openStage(canvas: HTMLCanvasElement, renderer: THREE.WebGLRender
       ready = true;
       check();
     },
-    close(scene: THREE.Scene) {
+    close(renderer: THREE.WebGLRenderer | null, scene: THREE.Scene) {
       closed = true;
       ready = false;
       stop.abort();

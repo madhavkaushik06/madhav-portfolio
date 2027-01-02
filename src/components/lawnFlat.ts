@@ -5,6 +5,8 @@ import * as THREE from "three";
 
 type Sheet = { w: number; h: number; pixels: Uint8ClampedArray; depth: Float32Array };
 type Sprite = { picture: HTMLCanvasElement; x: number; y: number; density: number };
+/** Lets the page draw when the work has run for a few milliseconds. False means the result is no longer needed. */
+type Breathe = () => Promise<boolean>;
 type Kinds = Record<"stem" | "leaves" | "flower" | "puff" | "dirt" | "seed", THREE.InstancedMesh>;
 
 const SKY = new THREE.Color("#dfeee4").multiplyScalar(1.5 / Math.PI), GROUND = new THREE.Color("#2c3a24").multiplyScalar(1.5 / Math.PI);
@@ -17,29 +19,33 @@ const encode = (c: number) => 255 * (c <= .0031308 ? 12.92 * c : 1.055 * Math.po
 
 /** Fills one triangle, nearest surface first. Corners are x, y, depth, r, g, b. */
 function fill({ w, h, pixels, depth }: Sheet, a: number[], b: number[], c: number[], alpha: number) {
-  const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  const [ax, ay] = a, bx = b[0] - ax, by = b[1] - ay, cx = c[0] - ax, cy = c[1] - ay, area = bx * cy - by * cx;
   if (!area) return;
   const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]) - .5)), x1 = Math.min(w - 1, Math.floor(Math.max(a[0], b[0], c[0]) - .5));
   const y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1]) - .5)), y1 = Math.min(h - 1, Math.floor(Math.max(a[1], b[1], c[1]) - .5));
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-    const px = x + .5, py = y + .5;
-    const v = ((px - a[0]) * (c[1] - a[1]) - (py - a[1]) * (c[0] - a[0])) / area, u = ((b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0])) / area, t = 1 - u - v;
-    if (u < 0 || v < 0 || t < 0) continue;
-    const i = y * w + x, z = t * a[2] + v * b[2] + u * c[2];
-    if (z >= depth[i]) continue;
-    depth[i] = z;
-    for (let k = 0; k < 3; k++) pixels[i * 4 + k] = t * a[3 + k] + v * b[3 + k] + u * c[3 + k];
-    pixels[i * 4 + 3] = alpha;
+  for (let y = y0; y <= y1; y++) {
+    const px = x0 + .5 - ax, py = y + .5 - ay;
+    let v = (px * cy - py * cx) / area, u = (bx * py - by * px) / area;
+    for (let x = x0; x <= x1; x++, v += cy / area, u -= by / area) {
+      const t = 1 - u - v;
+      if (u < 0 || v < 0 || t < 0) continue;
+      const i = y * w + x, z = t * a[2] + v * b[2] + u * c[2];
+      if (z >= depth[i]) continue;
+      depth[i] = z;
+      for (let k = 0; k < 3; k++) pixels[i * 4 + k] = t * a[3 + k] + v * b[3 + k] + u * c[3 + k];
+      pixels[i * 4 + 3] = alpha;
+    }
   }
 }
 
 /** Paints a model with the same sun and sky as the 3D scene. */
-function paintMesh(to: Sheet, mesh: THREE.Mesh, place: THREE.Matrix4, view: THREE.Matrix4) {
+async function paintMesh(to: Sheet, mesh: THREE.Mesh, place: THREE.Matrix4, view: THREE.Matrix4, breathe: Breathe) {
   const g = mesh.geometry, at = g.getAttribute("position"), normal = g.getAttribute("normal"), colour = g.getAttribute("color");
   const material = mesh.material as THREE.MeshStandardMaterial, lit = material instanceof THREE.MeshStandardMaterial, both = material.side === THREE.DoubleSide;
   const turn = new THREE.Matrix3().getNormalMatrix(place), p = new THREE.Vector3(), n = new THREE.Vector3(), c = new THREE.Color();
   const count = g.index ? g.index.count : at.count, corner: number[][] = [];
   for (let i = 0; i < count; i += 3) {
+    if (!await breathe()) return;
     const ids = [0, 1, 2].map(k => g.index ? g.index.getX(i + k) : i + k);
     ids.forEach((id, k) => {
       p.fromBufferAttribute(at, id).applyMatrix4(place).applyMatrix4(view);
@@ -62,10 +68,11 @@ function paintMesh(to: Sheet, mesh: THREE.Mesh, place: THREE.Matrix4, view: THRE
 }
 
 /** The grass shader of the 3D scene, worked out once per blade for one moment of the wind. */
-function paintGrass(to: Sheet, mesh: THREE.Mesh, place: THREE.Matrix4, view: THREE.Matrix4, phase: number) {
+async function paintGrass(to: Sheet, mesh: THREE.Mesh, place: THREE.Matrix4, view: THREE.Matrix4, phase: number, breathe: Breathe) {
   const g = mesh.geometry, shape = g.getAttribute("position"), at = g.getAttribute("aAt"), tones = g.getAttribute("aTone"), index = g.index!, p = new THREE.Vector3();
   const full = new THREE.Matrix4().multiplyMatrices(view, place);
   for (let i = 0; i < at.count; i++) {
+    if (!await breathe()) return;
     const x = at.getX(i), z = at.getY(i), s = Math.sin(at.getZ(i)), c = Math.cos(at.getZ(i)), tall = at.getW(i), tone = tones.getX(i);
     const gust = Math.sin(phase + x * 1.3 + z * .9) * .5 + .5, along = x * .62 + .1, mown = along - Math.floor(along) >= .5 ? 1 : 0;
     const corner = Array.from({ length: shape.count }, (_, k) => {
@@ -89,8 +96,8 @@ function develop(from: Sheet, w: number, h: number) {
 
 export function openFlat(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, world: THREE.Group, yard: THREE.Mesh, grass: THREE.Mesh, kinds: Kinds, ring: THREE.Mesh) {
   const ctx = canvas.getContext("2d")!;
-  const sprites = {} as Record<keyof Kinds, Sprite>, view = new THREE.Matrix4(), m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Vector3();
-  let lawns: HTMLCanvasElement[] = [], size = "", job = 0;
+  const view = new THREE.Matrix4(), m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Vector3();
+  let sprites: Record<keyof Kinds, Sprite> | null = null, lawns: HTMLCanvasElement[] = [], size = "", job = 0;
 
   /** Pixels per unit of length at a point of the yard. */
   const scaleAt = (at: THREE.Vector3) => canvas.height / 2 / Math.tan(camera.fov * Math.PI / 360) / -q.copy(at).applyMatrix4(camera.matrixWorldInverse).z;
@@ -102,22 +109,21 @@ export function openFlat(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCam
     canvas.width = w; canvas.height = h;
     camera.updateMatrixWorld();
     world.updateMatrixWorld();
-    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    prepare(w, h, ++job);
+  }
 
-    const base = sheet(w * 2, h * 2), mine = ++job;
-    paintMesh(base, yard, world.matrixWorld, view);
-    lawns = [];
-    const grow = (i: number) => {
-      if (mine !== job) return;
-      const next: Sheet = { ...base, pixels: base.pixels.slice(), depth: base.depth.slice() };
-      paintGrass(next, grass, world.matrixWorld, view, i / FRAMES * Math.PI * 2);
-      lawns.push(develop(next, w, h));
-      // One moment of the wind at a time, so the page stays responsive.
-      if (i + 1 < FRAMES) setTimeout(grow, 120, i + 1);
+  /** Paints the pictures between frames, so the page keeps moving. Until then the old ones are stretched. */
+  async function prepare(w: number, h: number, mine: number) {
+    let since = performance.now();
+    const breathe = async () => {
+      if (performance.now() - since > 4) {
+        await new Promise(done => setTimeout(done, 8));
+        since = performance.now();
+      }
+      return mine === job;
     };
-    grow(0);
-
-    const near = scaleAt(p.set(0, 0, 0)) * 1.25;
+    view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const near = scaleAt(p.set(0, 0, 0)) * 1.25, parts = {} as Record<keyof Kinds, Sprite>, place = world.matrixWorld.clone(), seen = view.clone();
     for (const name of Object.keys(kinds) as (keyof Kinds)[]) {
       const reach = { stem: [.05, 1.02, .04], leaves: [.46, .3, .46], flower: [.24, .24, .24], puff: [.26, .26, .26], dirt: [.06, .06, .06], seed: [.1, .1, .1] }[name];
       const [wide, up, down] = reach.map(r => Math.ceil(r * near) + 1), big = sheet(wide * 6, (up + down) * 3);
@@ -126,21 +132,32 @@ export function openFlat(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCam
       flat.quaternion.copy(camera.quaternion);
       flat.position.set(0, 0, 10).applyQuaternion(camera.quaternion);
       flat.updateMatrixWorld();
-      m.makeRotationX(name === "flower" ? .38 : 0);
-      paintMesh(big, kinds[name], m, new THREE.Matrix4().multiplyMatrices(flat.projectionMatrix, flat.matrixWorldInverse));
-      sprites[name] = { picture: develop(big, wide * 2, up + down), x: wide, y: up, density: near };
+      await paintMesh(big, kinds[name], new THREE.Matrix4().makeRotationX(name === "flower" ? .38 : 0), new THREE.Matrix4().multiplyMatrices(flat.projectionMatrix, flat.matrixWorldInverse), breathe);
+      parts[name] = { picture: develop(big, wide * 2, up + down), x: wide, y: up, density: near };
+    }
+
+    const base = sheet(w * 2, h * 2), fresh: HTMLCanvasElement[] = [];
+    await paintMesh(base, yard, place, seen, breathe);
+    for (let i = 0; i < FRAMES; i++) {
+      const next: Sheet = { ...base, pixels: base.pixels.slice(), depth: base.depth.slice() };
+      await paintGrass(next, grass, place, seen, i / FRAMES * Math.PI * 2, breathe);
+      if (mine !== job) return;
+      fresh.push(develop(next, w, h));
+      sprites = parts;
+      lawns = fresh;
     }
   }
 
   function paint(time: number) {
-    const { width: w, height: h } = canvas;
+    const { width: w, height: h } = canvas, pictures = sprites;
     ctx.globalAlpha = 1;
     ctx.clearRect(0, 0, w, h);
+    if (!pictures) return;
     const step = time / WAVE % 1 * lawns.length, now = Math.floor(step);
-    ctx.drawImage(lawns[now], 0, 0);
+    ctx.drawImage(lawns[now], 0, 0, w, h);
     if (lawns.length === FRAMES) {
       ctx.globalAlpha = step - now;
-      ctx.drawImage(lawns[(now + 1) % FRAMES], 0, 0);
+      ctx.drawImage(lawns[(now + 1) % FRAMES], 0, 0, w, h);
       ctx.globalAlpha = 1;
     }
     world.updateMatrixWorld();
@@ -149,7 +166,7 @@ export function openFlat(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCam
       for (let i = 0; i < kinds[name].count; i++) {
         kinds[name].getMatrixAt(i, m);
         m.premultiply(world.matrixWorld);
-        const e = m.elements, at = new THREE.Vector3(e[12], e[13], e[14]), sprite = sprites[name];
+        const e = m.elements, at = new THREE.Vector3(e[12], e[13], e[14]), sprite = pictures[name];
         const wide = Math.hypot(e[0], e[1], e[2]), tall = Math.hypot(e[4], e[5], e[6]), zoom = scaleAt(at) / sprite.density;
         p.copy(at).project(camera);
         const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h;

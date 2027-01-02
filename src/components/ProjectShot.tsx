@@ -15,7 +15,7 @@ export default function ProjectShot({ src, alt }: { src: string; alt: string }) 
       e.currentTarget.style.removeProperty("--pitch");
     }}>
     <div className="shot-screen">
-      {[4, 3, 2, 1].map(n => <i key={n} style={{ "--n": n } as React.CSSProperties}/>)}
+      {[2, 1].map(n => <i key={n} style={{ "--n": n } as React.CSSProperties}/>)}
       <Image src={src} alt={alt} width={1440} height={900} sizes="(max-width:740px) 100vw, 50vw"/>
     </div>
   </div>;

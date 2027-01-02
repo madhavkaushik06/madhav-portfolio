@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { openStage, openWebGL } from "./stage";
+import { hasCard, openStage } from "./stage";
 import type { openFlat } from "./lawnFlat";
 import { LIMIT, type Lawn, type Weed, DEEP, WIDE, grow, newLawn, pull, white } from "./lawnRules";
 
@@ -182,13 +182,12 @@ function yard() {
 
 /** Draws the lawn and runs rounds, in 3D where the browser can and as painted pictures (`plain`) where it cannot. */
 export async function openLawn(canvas: HTMLCanvasElement, plain: boolean, report: (r: Report) => void, lost: () => void) {
-  let renderer: THREE.WebGLRenderer | null = null;
-  if (!plain) try { renderer = openWebGL(canvas); } catch { /* The flat version needs nothing special. */ }
+  const renderer = !plain && hasCard() ? new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" }) : null;
   let flat: ReturnType<typeof openFlat> | null = null;
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 60);
-  const stage = openStage(canvas, renderer, { fit, draw, lost });
+  const stage = openStage(canvas, !!renderer, { fit, draw, lost });
   scene.add(new THREE.HemisphereLight("#dfeee4", "#2c3a24", 1.5));
   const sun = new THREE.DirectionalLight("#ffe2ab", 3);
   sun.position.set(-4, 6, 4.5);
@@ -393,7 +392,7 @@ export async function openLawn(canvas: HTMLCanvasElement, plain: boolean, report
     world.rotation.y = -.1;
     flat = (await import("./lawnFlat")).openFlat(canvas, camera, world, ground, turf, kinds, ring);
   }
-  await stage.start(scene, camera);
+  await stage.start(renderer, scene, camera);
 
   return {
     start() {
@@ -407,7 +406,7 @@ export async function openLawn(canvas: HTMLCanvasElement, plain: boolean, report
     },
     destroy() {
       flat?.close();
-      stage.close(scene);
+      stage.close(renderer, scene);
     },
   };
 }

@@ -3,8 +3,25 @@ import { useEffect } from "react";
 import { scatter } from "./seedFlight";
 
 export const easing = "cubic-bezier(.22,1,.36,1)";
-export function reduced() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEY = "hero-motion";
+/** The page moves for everyone, even with reduced motion set, by the owner's choice. Pause stops all of it and is remembered. */
+export function startsPaused() {
+  try {
+    return localStorage.getItem(KEY) === "off";
+  } catch { return false; }
+}
+export const still = () => document.documentElement.hasAttribute("data-still");
+export function hold(value: boolean) {
+  document.documentElement.toggleAttribute("data-still", value);
+  // Blocks still on their way in settle at once.
+  dispatchEvent(new Event("scroll"));
+  try { localStorage.setItem(KEY, value ? "off" : "on"); } catch { /* Private windows may refuse storage. */ }
+}
+
+/** How far down the page is when a link to this section has arrived. */
+export function landing(section: Element) {
+  const root = document.documentElement;
+  return Math.max(0, Math.min(root.scrollHeight - innerHeight, section.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(root).scrollPaddingTop)));
 }
 
 export function FlipLabel({ children }: { children: string }) {
@@ -61,89 +78,103 @@ function press(el: HTMLElement, e: MouseEvent, calm: boolean) {
     e.detail ? e.clientY : bounds.top + bounds.height / 2);
 }
 
+/** Everything that swings up out of the depth as it scrolls into view. globals.css says from where. */
+const ARRIVES = ".sections h2:not(.story h2), .story, .photo, .split>.subhead, .community p, .job, .schools article, .skills>div, .credentials li, .projects>article, .lawn-info, .board, #contact p, .mail-line, .contact-links";
+
 export default function Motion() {
   useEffect(() => {
-    const arrival = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        arrival.unobserve(entry.target);
-        if (reduced() || document.documentElement.dataset.turn || entry.boundingClientRect.top < 0) continue;
-        play(entry.target, [
-          { transform:"perspective(1100px) rotateX(-9deg) translate3d(0,14px,-36px)", opacity:.55 },
-          { transform:"none", opacity:1 }
-        ], 360);
+    const root = document.documentElement, stop = new AbortController(), { signal } = stop;
+    root.toggleAttribute("data-still", startsPaused());
+    const blocks = Array.from(document.querySelectorAll<HTMLElement>(ARRIVES), el => ({ el, rest: 0, out: 0 }));
+    let frame = 0, last = 0, smooth = scrollY;
+    let flight: { from: number; to: number; start: number; ms: number } | null = null;
+    let goal = -1, at = 0;
+    const limit = () => root.scrollHeight - innerHeight;
+
+    function tick(now: number) {
+      // A frame's own time can be a little before the moment it was asked for.
+      const dt = Math.max(0, Math.min(now - last, 100)) / 1000;
+      last = now;
+      if (flight) {
+        const t = Math.min(1, (now - flight.start) / flight.ms), eased = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
+        scrollTo({ top: flight.from + (flight.to - flight.from) * eased, behavior: "instant" });
+        if (t === 1) flight = null;
+      } else if (goal >= 0) {
+        // The scrollbar or keyboard took over.
+        if (Math.abs(scrollY - at) > 2) goal = -1;
+        else {
+          at += (goal - at) * (1 - Math.exp(-dt / .1));
+          if (Math.abs(goal - at) < .5) at = goal;
+          scrollTo({ top: at, behavior: "instant" });
+          if (at === goal) goal = -1;
+        }
       }
-    }, { threshold: .04 });
-    document.querySelectorAll("[data-arrive]").forEach(el => arrival.observe(el));
-
-    const root = document.documentElement;
-    let turn: ViewTransition | undefined;
-    function cancelTurn() {
-      if (!turn && !root.dataset.turn) return;
-      turn?.skipTransition();
-      turn = undefined;
-      delete root.dataset.turn;
+      smooth += (scrollY - smooth) * (1 - Math.exp(-dt / .11));
+      if (Math.abs(scrollY - smooth) < .3) smooth = scrollY;
+      for (const block of blocks) {
+        const out = still() ? 0 : Math.max(0, Math.min(1, (block.rest - smooth) / (innerHeight * .44)));
+        if (out === block.out) continue;
+        block.out = out;
+        block.el.classList.toggle("away", out > 0);
+        block.el.style.setProperty("--out", (out * out).toFixed(4));
+      }
+      frame = flight || goal >= 0 || smooth !== scrollY ? requestAnimationFrame(tick) : 0;
     }
+    function wake() {
+      if (frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+    function measure() {
+      const end = landing(document.getElementById("contact")!);
+      for (const block of blocks) {
+        let top = 0;
+        // Offsets ignore transforms, so a block that is still swinging measures right.
+        for (let el: Element | null = block.el; el instanceof HTMLElement; el = el.offsetParent) top += el.offsetTop;
+        // Where it has settled: halfway up the screen, or once the last section has arrived.
+        block.rest = Math.min(top - innerHeight * .54, end);
+      }
+      wake();
+    }
+    const resize = new ResizeObserver(measure);
+    resize.observe(document.body);
+    addEventListener("resize", measure, { signal });
+    addEventListener("scroll", wake, { signal, passive: true });
 
-    function activate(e: MouseEvent) {
+    // With animations off in the system, browsers jump 100 pixels per wheel notch. This glides there.
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) addEventListener("wheel", e => {
+      if (still() || e.defaultPrevented || e.ctrlKey || e.shiftKey || !e.deltaY || (e.target as Element).closest("dialog,.navigation.open")) return;
+      e.preventDefault();
+      flight = null;
+      if (goal < 0) goal = at = scrollY;
+      goal = Math.max(0, Math.min(limit(), goal + e.deltaY * [1, 33, innerHeight][e.deltaMode]));
+      wake();
+    }, { signal, passive: false });
+    for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, () => { flight = null; }, { signal, passive: true });
+
+    document.addEventListener("click", e => {
       if (!(e.target instanceof Element) || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
       const el = e.target.closest<HTMLElement>("button,a[href]");
       if (!el || el.matches(":disabled")) return;
-      const href = el.getAttribute("href");
+      const href = el.getAttribute("href"), skip = el.matches(".skip");
       const target = href?.startsWith("#") && document.getElementById(href.slice(1));
-      const calm = reduced();
-      if (!href || !target) {
-        press(el, e, calm);
-        return;
-      }
+      if (!skip) press(el, e, still());
+      if (!href || !target) return;
 
+      // Links fly the camera there instead of jumping.
       e.preventDefault();
-      cancelTurn();
-      const skip = el.matches(".skip");
-      const backwards = target.getBoundingClientRect().top < 0;
-      if (!skip) press(el, e, calm);
-      const move = (behavior: ScrollBehavior) => {
-        if (location.hash !== href) history.pushState(null, "", href);
-        target.scrollIntoView({ behavior, block: "start" });
-        if (!e.detail || skip) target.focus({ preventScroll: true });
-      };
-
-      // Keep the flower in view for the guided scroll through the first section.
-      if (skip || el.matches(".explore") || !document.startViewTransition) {
-        move(skip ? "instant" : "smooth");
-        return;
-      }
-
-      // Snapshot only when navigating. No delay and no separate JS render loop.
-      root.dataset.turn = calm ? "gentle" : backwards ? "up" : "down";
-      try {
-        const current = document.startViewTransition(() => {
-          if (turn === current) move("instant");
-        });
-        turn = current;
-        current.ready.catch(() => {});
-        current.finished.then(() => {
-          if (turn === current) {
-            turn = undefined;
-            delete root.dataset.turn;
-          }
-        });
-      } catch {
-        cancelTurn();
-        move("smooth");
-      }
-    }
-    window.addEventListener("popstate", cancelTurn);
-    window.addEventListener("wheel", cancelTurn, { passive: true });
-    window.addEventListener("touchmove", cancelTurn, { passive: true });
-    document.addEventListener("click", activate, true);
+      if (location.hash !== href) history.pushState(null, "", href);
+      const to = landing(target);
+      goal = -1;
+      if (skip || still()) scrollTo({ top: to, behavior: "instant" });
+      else flight = { from: scrollY, to, start: performance.now(), ms: Math.min(1700, 600 + Math.abs(to - scrollY) * .22) };
+      if (!e.detail || skip) target.focus({ preventScroll: true });
+      wake();
+    }, { signal, capture: true });
     return () => {
-      document.removeEventListener("click", activate, true);
-      window.removeEventListener("popstate", cancelTurn);
-      window.removeEventListener("wheel", cancelTurn);
-      window.removeEventListener("touchmove", cancelTurn);
-      cancelTurn();
-      arrival.disconnect();
+      stop.abort();
+      resize.disconnect();
+      cancelAnimationFrame(frame);
     };
   }, []);
   return null;

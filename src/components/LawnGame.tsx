@@ -23,10 +23,9 @@ export default function LawnGame() {
 
   useEffect(() => {
     let gone = false;
-    // Starting WebGL stalls for a moment, so do it while the visitor reads the first screen, or when the lawn is close.
+    // Setting up takes a moment, so start well before the lawn comes into view, but not while the flower is on screen.
     const load = () => {
       near.disconnect();
-      clearTimeout(soon);
       import("./lawn").then(async ({ openLawn }) => {
         if (gone) return;
         setBest(readBest());
@@ -50,13 +49,11 @@ export default function LawnGame() {
         if (!gone) setStage("broken");
       });
     };
-    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); }, { rootMargin: "800px" });
-    const soon = setTimeout(load, 2500);
+    const near = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) load(); }, { rootMargin: "400% 0px" });
     near.observe(canvas.current!);
     return () => {
       gone = true;
       near.disconnect();
-      clearTimeout(soon);
       lawn.current?.destroy();
       lawn.current = null;
     };
@@ -69,7 +66,7 @@ export default function LawnGame() {
   }
   const playing = stage === "playing", over = stage === "over";
 
-  return <article className="lawn" id="lawn" tabIndex={-1} data-arrive="">
+  return <article className="lawn" id="lawn" tabIndex={-1}>
     <div className="lawn-info">
       <h3>Weed the lawn</h3>
       <p>WeedOutYEG started with me pulling weeds by hand. Here’s a lawn for you. Click or tap each weed before it turns white, or it spreads.</p>

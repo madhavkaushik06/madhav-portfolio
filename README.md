@@ -4,9 +4,11 @@ Live at [madhav-portfolio-26ud.vercel.app](https://madhav-portfolio-26ud.vercel.
 
 Built with Next.js, TypeScript and Three.js.
 
-- **3D dandelion** (`src/components/dandelion.ts`): a flower shot like a close-up photo, in a breeze that never stops. Gusts tear seeds off on their own every ten seconds. Drag to turn it, click or scroll to scatter the seeds. The flight runs in the vertex shader.
-- **Shared 3D stage** (`src/components/stage.ts`): pauses drawing off screen or in a hidden tab, lowers the resolution if frames drop, and frees everything on unmount.
-- **Without WebGL or a graphics card**: the flower plays as a film of the same scene (`public/dandelion/film-*.mp4`) and the game is painted on a 2D canvas from the same models (`src/components/lawnFlat.ts`). Record the films again after changing how the flower looks.
+- **3D dandelion** (`src/components/dandelion.ts`): one live scene behind the whole page. The flower sways in a breeze that never stops, and every ten seconds a gust tears seeds off. Scrolling flies the camera through the seed head, the seeds drift along beside the text, and the flower grows back in the last section. Drag to turn it, click to scatter it.
+- **Page motion** (`src/components/Motion.tsx`): blocks swing in from the depth and links glide to their section. This also runs when the system asks for reduced motion. The Pause button stops all of it and is remembered.
+- **Shared 3D stage** (`src/components/stage.ts`): pauses drawing off screen or in a hidden tab, draws less if frames drop but never below the screen's own sharpness, and frees everything on unmount.
+- **Without a graphics card**: the flower is the same live scene, kept light enough for the processor. The game is painted on a 2D canvas from the same models (`src/components/lawnFlat.ts`).
+- **Without WebGL**: the flower is a still picture, `public/dandelion/poster.avif`. It also shows while the scene loads, so save the scene's first frame there again after changing how the flower looks.
 - **Weed the lawn** (`src/components/lawn.ts`): a 30-second game. Pull each weed before it goes to seed and spreads. The rules are in `lawnRules.ts`, separate from the drawing, with tests.
 - **Content** (`src/app/profile.ts`): jobs, schools, projects and certificates.
 

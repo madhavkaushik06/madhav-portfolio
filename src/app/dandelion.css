@@ -1,16 +1,17 @@
-/* The canvas covers the whole first screen so seeds can drift past the text.
-   .plant only marks where the flower sits and catches the pointer. */
-.dandelion {
-  position:absolute;
-  inset:0 calc((100vw - 100%)/-2);
-  width:100vw;
-  height:100%;
-  z-index:1;
-  pointer-events:none;
-  opacity:0;
-  transition:opacity .5s var(--curve);
-}
-.dandelion.ready { opacity:1 }
+/* One 3D world stays fixed behind the whole page. Until it runs, or if it can't, its picture scrolls away with the first screen. */
+.world { position:absolute;inset:0;height:100lvh;z-index:-1;overflow:hidden;pointer-events:none }
+.world.ready { position:fixed }
+.world.still::after { content:"";position:absolute;inset:auto 0 0;height:24%;background:linear-gradient(transparent,var(--night)) }
+.world.still+.hero { overflow:clip }
+.world.still+.hero::after { display:none }
+.world.still~.sections { margin-top:0 }
+.world>* { position:absolute;inset:0 }
+.world canvas { width:100%;height:100%;opacity:0;transition:opacity .25s }
+.world.ready canvas { opacity:1 }
+/* Wider than the screen, so the camera can drift without showing an edge. */
+.forest { inset:-3% -4.5%;background:var(--night) url(/dandelion/forest.avif) 62% 60%/cover no-repeat;will-change:transform,opacity }
+
+/* .plant marks where the flower sits and catches the pointer. */
 .garden {
   container-type:size;
   position:absolute;
@@ -29,7 +30,7 @@
   touch-action:pan-y;
 }
 .plant:active { cursor:grabbing }
-/* A still of the flower shows at once, until the live one is ready or instead of it. */
+/* The live flower's first frame, shown at once until the live one covers it, or instead of it. */
 .poster {
   position:absolute;
   left:-18%;
@@ -38,34 +39,17 @@
   aspect-ratio:136/188;
   background:url(/dandelion/poster.avif) center/100% 100% no-repeat;
   pointer-events:none;
-  transition:opacity .5s var(--curve);
+  transition:opacity .15s .2s;
 }
-.plant:is(.ready,.film) .poster { opacity:0 }
-.plant:is(.flat,.film) { cursor:default }
-.sky,.hills,.nightfall,.grass {
-  position:absolute;
-  inset:0 calc((100vw - 100%)/-2);
-  pointer-events:none;
-}
-.sky { overflow:hidden }
-.sky::before { content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(var(--night),transparent 24%) }
-.hills {
-  background:#0b100a url(/dandelion/backdrop.avif) 50% 50%/cover no-repeat;
-  transform:scale(1.06);
-  will-change:transform;
-}
+.plant.ready .poster { opacity:0 }
+.plant.still { cursor:default }
+#contact { position:relative }
+.regrown { position:absolute;right:calc((100% - 100vw)/2 + 6vw);top:50%;width:min(36vw,68svh,680px);aspect-ratio:1;translate:0 -50%;pointer-events:none }
 
-.sky video { opacity:0;transition:opacity .5s var(--curve);position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:78% 100% }
-.sky video.film { opacity:1 }
-/* Film grain. It also hides the steps in dark gradients. */
-.sky::after { content:"";position:absolute;inset:0;background:url(/dandelion/grain.png);opacity:.045 }
-.grass {
-  background:url(/dandelion/grass.avif) 50% 100%/max(100%,1400px) auto no-repeat;
-  z-index:1;
-  transition:opacity .5s var(--curve);
-}
-.grass:is(.ready,.film) { opacity:0 }
-.nightfall { background:var(--night);opacity:0;will-change:opacity }
+/* Scrolling swings the words away from the camera. --u runs from 0 to 1 through the first screen. */
+.intro { transform:perspective(1200px) translate3d(calc(var(--u,0)*-34vw),0,calc(var(--u,0)*-620px)) rotateY(calc(var(--u,0)*52deg));transform-origin:0 50%;opacity:calc(1 - var(--u,0)*2.3) }
+.hero-foot { opacity:calc(1 - var(--u,0)*5) }
+[data-gone] :is(.intro,.hero-foot) { visibility:hidden }
 
 .seed-burst {
   position:fixed;
@@ -92,9 +76,10 @@
     min-height:clamp(276px,76vw,480px);
     margin-top:8px;
   }
-  .hills { background-size:auto 128%;background-position:83% 0 }
   /* The words sit above the flower here, so the light has to stay below them. */
-  .sky::before { background:linear-gradient(var(--night) 12%,rgba(10,18,15,.88) 46%,rgba(10,18,15,.5) 60%,transparent 76%) }
+  .forest { background:linear-gradient(var(--night) 12%,rgba(10,18,15,.88) 46%,rgba(10,18,15,.5) 60%,transparent 76%),url(/dandelion/forest.avif) 76% 100%/auto 112% no-repeat }
+  .regrown { position:static;order:1;translate:none;width:min(64vw,25svh);margin:12px auto 0 }
+  #contact { padding-bottom:0 }
   .plant { width:min(81.5vw,clamp(258px,71vw,449px));left:50%;top:47% }
 }
 @media (max-width:480px) {

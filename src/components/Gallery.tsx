@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
-import { reduced, easing } from "./Motion";
+import { still, easing } from "./Motion";
 
 type Photo = {src:string; alt:string};
 export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait?:boolean}) {
@@ -26,7 +26,7 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
     if(closing.current) return;
     const dialog = modal.current!;
     const finish=()=>{dialog.close();setOpen(false);closing.current=false;};
-    if(reduced()) return finish();
+    if(still()) return finish();
     closing.current = true;
     dialog.querySelector("figure")!.animate([
       {transform:"perspective(1300px) rotateY(0) translateZ(0)",opacity:1},
@@ -44,7 +44,7 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
   const active=photos[index];
   const gallery=photos.length>1;
   return <>
-    <div className={portrait?"portrait":"gallery"} data-arrive="">
+    <div className={portrait?"portrait":"gallery"}>
       {photos.map(({src,alt},i)=>
         <button key={src} aria-label={"Enlarge photo of "+alt}
           className="photo"
@@ -56,7 +56,7 @@ export default function Gallery({photos,portrait=false}:{photos:Photo[];portrait
             pending.current = requestAnimationFrame(() => {
               const b = photo.getBoundingClientRect();
               if (!b.width || !b.height) return;
-              const strength = reduced() ? 3 : 8;
+              const strength = still() ? 3 : 8;
               photo.style.setProperty("--yaw", ((clientX-b.left) / b.width - .5) * strength + "deg");
               photo.style.setProperty("--pitch", (.5 - (clientY-b.top) / b.height) * strength + "deg");
             });

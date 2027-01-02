@@ -45,8 +45,12 @@ svg.lucide { width:18px;height:18px;stroke-width:1.5;flex:none }
 .drum>span+span { transform:rotateX(-90deg) translateZ(.8em) }
 .actions { display:flex;flex-wrap:wrap;align-items:center;gap:12px }
 .meta,.dates { color:var(--mute);font-size:.9375rem;line-height:1.6 }
-.mast { position:sticky;top:0;z-index:20;background:var(--night) }
-.nav-row { display:flex;align-items:center;justify-content:space-between;height:var(--header);border-bottom:1px solid var(--hair) }
+.mast { position:sticky;top:0;z-index:20 }
+.mast::before,.mast::after { content:"";position:absolute;inset:0 0 -20px;z-index:-1;pointer-events:none;background:linear-gradient(rgba(10,18,15,.9),rgba(10,18,15,.56) 52%,transparent) }
+/* Solid while there is text to pass under it. */
+.mast::after { background:linear-gradient(var(--night) 76%,transparent);opacity:0;transition:opacity .3s var(--curve) }
+.mast:has([aria-current]:not([href="#contact"]))::after { opacity:1 }
+.nav-row { display:flex;align-items:center;justify-content:space-between;height:var(--header) }
 .mark { font-size:2.5rem;line-height:1;letter-spacing:-.065em;min-height:48px;align-items:center;gap:6px }
 .flower { width:24px;height:24px;color:var(--pollen);transition:transform .56s var(--curve) }
 .mark .flower { width:20px;height:20px;align-self:flex-start;margin-top:4px }
@@ -56,10 +60,12 @@ svg.lucide { width:18px;height:18px;stroke-width:1.5;flex:none }
 .nav-actions { display:flex;gap:12px;align-items:center }
 .resume { min-height:40px;font-size:.9375rem;padding-inline:16px;border-radius:8px }
 .menu-trigger { display:none }
-.hero { overflow:clip;position:relative }
-.hero::after { content:"";display:block;height:clamp(300px,64svh,640px) }
+main { overflow-x:clip }
+.hero { position:relative }
+/* The camera flies through the flower along this stretch. */
+.hero::after { content:"";display:block;height:130svh }
 .hero-frame { min-height:max(620px,calc(100svh - var(--header)));position:sticky;top:var(--header);display:flex;align-items:center;padding-block:44px 100px }
-.intro { position:relative;width:46%;pointer-events:none;z-index:2;animation:entrance .64s var(--curve) both }
+.intro { position:relative;width:46%;pointer-events:none;z-index:2;animation:entrance .64s var(--curve) backwards }
 .intro .actions a,.intro p,.intro h1 { pointer-events:auto }
 .location { font-size:.9375rem;color:var(--second);display:flex;align-items:center;gap:8px;margin-bottom:24px }
 .location svg { color:var(--pollen) }
@@ -81,12 +87,15 @@ h1 span, h2 span { color:var(--pollen) }
 .story p { font-size:clamp(1.0625rem,1.38vw,1.375rem);line-height:1.66;max-width:34em }
 .story p+p { margin-top:20px }
 .portrait { justify-self:end;width:100%;max-width:460px;aspect-ratio:4/5 }
-.photo { position:relative; display:block; width:100%; height:100%; border-radius:12px; cursor:zoom-in }
+.photo { position:relative; display:block; perspective:900px; width:100%; height:100%; border-radius:12px; cursor:zoom-in }
 .photo-surface {
   position:absolute; inset:0; display:block; overflow:hidden; border-radius:inherit; background:var(--leaf);
-  transform:perspective(900px) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg));
+  transform:rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg));
   transition:transform .3s var(--curve);
+  animation:sway 7s ease-in-out infinite alternate;
 }
+.photo:nth-child(2n) .photo-surface { animation-duration:8.6s;animation-direction:alternate-reverse }
+@keyframes sway { from { rotate:.5 1 0 -5deg } to { rotate:-.5 1 0 5deg } }
 .photo img { object-fit:cover; transition:transform .5s var(--curve) }
 @media (hover:hover) {
   .photo:hover { z-index:1 }
@@ -139,26 +148,30 @@ h1 span, h2 span { color:var(--pollen) }
 .board canvas:focus-visible { outline:2px solid var(--pollen);outline-offset:-4px;border-radius:inherit }
 .no-lawn { position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center }
 .shot { perspective:1400px;display:block }
-.shot-screen { position:relative;display:block;transform-style:preserve-3d;transform:rotateX(calc(7deg + var(--pitch,0deg))) rotateY(calc(-15deg + var(--yaw,0deg)));transition:transform .3s var(--curve) }
+.shot-screen { position:relative;display:block;transform-style:preserve-3d;transform:rotateX(calc(7deg + var(--pitch,0deg))) rotateY(calc(-15deg + var(--yaw,0deg)));transition:transform .3s var(--curve);animation:sway 8s ease-in-out infinite alternate }
 .shot img { display:block;width:100%;height:auto;border-radius:12px;border:1px solid rgba(226,239,221,.2) }
 /* Stacked copies of the outline give the screen a solid edge. */
-.shot-screen i { position:absolute;inset:0;border-radius:12px;background:#26362d;border:1px solid #33463b;transform:translateZ(calc(var(--n)*-3px)) }
+.shot-screen i { position:absolute;inset:0;border-radius:12px;background:#26362d;border:1px solid #33463b;transform:translateZ(calc(var(--n)*-6px)) }
 .projects .with-shot { grid-template-columns:1fr 1.25fr;grid-template-areas:"name shot" "text shot" "tools shot";grid-template-rows:auto auto 1fr;gap:16px 8%;padding-block:56px }
 .with-shot>div { grid-area:name }
 .with-shot>p { grid-area:text }
 .projects .with-shot .meta { grid-area:tools;text-align:left }
 .with-shot .shot { grid-area:shot;align-self:center }
-.board { background:linear-gradient(#22352d,#16231d);aspect-ratio:1.22;border-radius:16px;overflow:hidden;position:relative }
+/* No clipping: rounding off a moving picture while it tilts makes browsers without a graphics card stutter, and the lawn stays clear of the corners. */
+.board { background:linear-gradient(#22352d,#16231d);aspect-ratio:1.22;border-radius:16px;position:relative }
 .board::after { content:"";position:absolute;inset:0;border:1px solid var(--hair);border-radius:inherit;pointer-events:none }
+#contact { min-height:100svh;display:flex;flex-direction:column;justify-content:center;border-top:0 }
 #contact h2 { font-size:clamp(4.5rem,10.5vw,12rem);margin-bottom:24px }
 #contact p { font-size:clamp(1.0625rem,1.5vw,1.25rem) }
 .mail-line { display:flex;align-items:center;gap:24px;margin-top:48px;flex-wrap:wrap }
 .mail-line>a { font-size:clamp(1.625rem,4.2vw,5rem);letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere }
 .copy { font-size:.9375rem;padding:0 16px;min-height:44px;min-width:148px }
-.contact-links { display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:24px;color:var(--second) }
+.contact-links { display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:24px }
 .contact-links a { min-height:44px }
-.foot { display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);color:var(--mute);padding:24px 0;font-size:.9375rem }
-.foot a { color:var(--second);min-height:44px }
+.foot { display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--hair);padding:24px 0;font-size:.9375rem }
+/* These words lie on the meadow. */
+.foot,.contact-links,#contact p { color:var(--paper);text-shadow:0 0 12px var(--night),0 1px 3px var(--night) }
+.foot a { min-height:44px }
 .foot .flower { width:20px;height:20px }
 @media (hover:hover) {
   .navigation a:hover,.contact-links a:hover,.foot a:hover,.explore:hover,.flower-controls button:hover,.mail-line>a:hover,.job button:hover .employer { color:var(--pollen) }
@@ -215,6 +228,7 @@ h1 span, h2 span { color:var(--pollen) }
 @media (max-width:740px), (max-aspect-ratio:4/5) and (max-width:1000px) {
   :root { --gutter:clamp(20px,6vw,48px);--header:68px;--space:56px }
   .mark { font-size:2.125rem }
+  .mast:has([aria-current])::after { opacity:1 }
   .mark .flower { width:16px;height:16px;margin-top:8px }
   .resume { padding-inline:12px;min-height:40px;font-size:.875rem;gap:8px }
   .nav-actions { gap:8px }
@@ -331,42 +345,30 @@ h1 span, h2 span { color:var(--pollen) }
   .nav-actions { gap:6px }
   .actions .button:has(.keycap) { --key-x:12px;--key-size:.875rem }
 }
-@media (prefers-reduced-motion:reduce) {
-  .intro, .turn-label, .lawn-stats strong, .viewer::backdrop, .viewer figure,
-  .job-detail, .navigation.open { animation:none }
-  .photo img, .photo .photo-surface, .shot-screen { transition-duration:.15s }
-  .mark .flower, .expander { transition:none }
-  .mark:hover .flower, .foot a:hover .flower { transform:none }
+[data-still] :is(.intro,.turn-label,.lawn-stats strong,.viewer figure,.job-detail,.navigation.open,.photo-surface,.shot-screen,.schools details p),
+[data-still] .viewer::backdrop { animation:none }
+[data-still] :is(.photo img,.photo-surface,.shot-screen,.mark .flower,.expander) { transition:none }
+
+/* Blocks swing up out of the depth as they scroll in. Motion.tsx runs --out from 1 to 0, then removes the class, so text at rest is sharp. */
+.away {
+  will-change:transform,opacity;
+  opacity:calc(1 - var(--out)*.94);
+  transform-origin:50% 0;
+  transform:perspective(1200px) translate3d(calc(var(--out)*var(--x,0px)),calc(var(--out)*var(--y,120px)),calc(var(--out)*var(--z,-480px))) rotateX(calc(var(--out)*var(--rx,-52deg))) rotateY(calc(var(--out)*var(--ry,0deg)));
 }
-html[data-turn] { --page-turn-duration:.74s; --page-turn-curve:cubic-bezier(.45,0,.24,1); --sign:1; --hinge:-50dvh; --face:50dvh }
-html[data-turn="up"] { --sign:-1 }
-html[data-turn] .mast { view-transition-name: navigation }
-html[data-turn]::view-transition { background:#040805;pointer-events:none }
-html[data-turn]::view-transition-group(navigation) { z-index:5;animation:none }
-html[data-turn]::view-transition-old(navigation) { animation:none;opacity:0 }
-html[data-turn]::view-transition-new(navigation) { animation:none;opacity:1;mix-blend-mode:normal }
-html[data-turn]::view-transition-group(root) { animation:none;z-index:1 }
-html[data-turn]::view-transition-image-pair(root) { isolation: auto;perspective:185dvh;transform-style:preserve-3d;animation:set-back var(--page-turn-duration) var(--page-turn-curve) both }
-html[data-turn]::view-transition-old(root), html[data-turn]::view-transition-new(root) {
-  mix-blend-mode:normal;backface-visibility:hidden;
-  background:var(--night);transform-origin:center;
-  height:100%;width:100%;object-fit:cover;
-  animation:rotate-old var(--page-turn-duration) var(--page-turn-curve) both;
-}
-html[data-turn]::view-transition-new(root) {animation-name:rotate-new}
-@keyframes rotate-old {
-  from { transform:translateZ(var(--hinge)) rotateX(0deg) translateZ(var(--face));opacity:1 }
-  to { transform:translateZ(var(--hinge)) rotateX(calc(90deg * var(--sign))) translateZ(var(--face));opacity:.56 }
-}
-@keyframes rotate-new {
-  from { transform:translateZ(var(--hinge)) rotateX(calc(-90deg * var(--sign))) translateZ(var(--face));opacity:.56 }
-  to { transform:translateZ(var(--hinge)) rotateX(0deg) translateZ(var(--face));opacity:1 }
-}
-@keyframes set-back { 0%,100% { transform:scale(1) } 50% { transform:scale(.86) } }
-html[data-turn="gentle"]::view-transition-image-pair(root) { animation:none }
-html[data-turn="gentle"]::view-transition-old(root) { animation:fade-out .28s ease both }
-html[data-turn="gentle"]::view-transition-new(root) { animation:fade-out .28s ease reverse both }
-@keyframes fade-out { to { opacity:0 } }
+/* About comes in while the flight is still ending. */
+.sections { position:relative;z-index:1;margin-top:-45svh }
+.sections section:first-child { border-top:0 }
+.story { --rx:-12deg;--ry:38deg;--x:-12vw }
+.photo { --x:26vw;--ry:-64deg;--rx:0deg;--z:-720px }
+.gallery .photo:first-child { --x:-26vw;--ry:64deg }
+.gallery .photo:nth-child(2) { --x:0px;--ry:0deg;--rx:-58deg;--z:-900px }
+.job,.schools article,.credentials li { --rx:-70deg;--y:70px;--z:-120px }
+.skills>div:first-child { --x:-9vw;--ry:54deg;--rx:0deg }
+.skills>div:last-child { --x:9vw;--ry:-54deg;--rx:0deg }
+.projects>article { --rx:-34deg;--y:110px }
+.lawn-info { --x:-14vw;--ry:46deg;--rx:0deg }
+.board { --x:14vw;--ry:-46deg;--rx:0deg }
 
 .text-link {
   color:var(--pollen);
@@ -442,8 +444,4 @@ html[data-turn="gentle"]::view-transition-new(root) { animation:fade-out .28s ea
   .cert-title { font-size:1.0625rem;line-height:1.35;margin-bottom:4px }
   .credentials .issuer { font-size:.9375rem }
   .credentials .dates { grid-column:1;grid-row:3;text-align:left;font-size:.875rem }
-}
-@media (prefers-reduced-motion:reduce) {
-  .credentials a:is(:hover,:focus-visible) .round { transform:none }
-  .schools details[open] p { animation:none }
 }

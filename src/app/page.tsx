@@ -29,7 +29,7 @@ export default function Home() {
         <DandelionHero mailto={mailto} intro={profile.intro}/>
         <div className="wrap sections">
           <section className="about" id="about" tabIndex={-1}>
-            <div className="story" data-arrive="">
+            <div className="story">
               <h2>About me</h2>
               <p>I started WeedOutYEG in Edmonton in 2024. I quoted each job, planned the route and pulled the weeds myself. In six months of summer work, the business brought in over $10,000 and earned more than 50 five-star reviews.</p>
               <p>Today I’m a managing partner and owner at Little Caesars Pizza in Beaumont and Quiznos in Spruce Grove. I train staff, plan shifts and keep an eye on costs. At Quiznos, I also work with schools to get lunch orders there before the bell.</p>
@@ -41,7 +41,7 @@ export default function Home() {
 
           <section id="experience" tabIndex={-1}>
             <div className="split">
-              <div data-arrive=""><h2>Experience</h2><p className="meta">Current roles in Alberta</p></div>
+              <div><h2>Experience</h2><p className="meta">Current roles in Alberta</p></div>
               <Experience jobs={currentRoles} expanded/>
             </div>
             <div className="split career">
@@ -55,7 +55,7 @@ export default function Home() {
           </section>
 
           <section id="education" tabIndex={-1} className="split">
-            <h2 data-arrive="">Education</h2>
+            <h2>Education</h2>
             <div className="schools">
               {schools.map(school =>
                 <article key={school.name}>
@@ -72,7 +72,7 @@ export default function Home() {
           </section>
 
           <section id="certs" tabIndex={-1}>
-            <h2 data-arrive="">Skills &amp; credentials</h2>
+            <h2>Skills &amp; credentials</h2>
             <dl className="skills">
               {skills.map(([label, ...items]) =>
                 <div key={label}><dt>{label}</dt>{items.map(t => <dd key={t}>{t}</dd>)}</div>)}
@@ -92,7 +92,7 @@ export default function Home() {
           </section>
 
           <section id="projects" tabIndex={-1}>
-            <h2 data-arrive="">Projects</h2>
+            <h2>Projects</h2>
             <div className="projects">
               {projects.map(p =>
                 <article key={p.title} className={p.shot ? "with-shot" : undefined}>
@@ -109,12 +109,14 @@ export default function Home() {
           </section>
 
           <section id="photos" tabIndex={-1}>
-            <h2 data-arrive="">Photos</h2>
+            <h2>Photos</h2>
             <Gallery photos={photos}/>
           </section>
 
           <section id="contact" tabIndex={-1}>
-            <div data-arrive="">
+            {/* The flower grows back here at the end of the page. */}
+            <div className="regrown" aria-hidden="true"/>
+            <div>
               <h2>Get in touch<span>.</span></h2>
               <p>Want to talk about running a business, planning deliveries or building software? Send me an email or connect on LinkedIn.</p>
             </div>
