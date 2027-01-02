@@ -424,11 +424,11 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
 
     // A steady breeze with a stronger gust every eight seconds or so.
     const gust = Math.pow(Math.max(0, Math.sin(clock * .78 - .4)), 5);
-    const wind = .018 + .032 * Math.sin(clock * .85) + .014 * Math.sin(clock * 2.3 + 1) + .075 * gust;
+    const wind = .02 + .055 * Math.sin(clock * .95) + .018 * Math.sin(clock * 2.3 + 1) + .09 * gust;
     shared.uWind.value = Math.max(0, wind);
 
-    tiltX += (pointer.y * .22 - tiltX) * ease;
-    tiltY += (pointer.x * .4 - tiltY) * ease;
+    tiltX += (pointer.y * .4 - tiltX) * ease;
+    tiltY += (pointer.x * .8 - tiltY) * ease;
     if (!drag) {
       turnX += spinX; turnY += spinY;
       const slow = Math.exp(-ms / 420);
@@ -438,7 +438,7 @@ export async function growDandelion({ canvas, plant, hero, hills, night, paused,
     // The stem bends from its root, so the head swings further than the rest.
     stalk.rotation.z = wind;
     stalk.position.set(-wind * 2.6, -wind * wind * 1.6, 0);
-    head.rotation.set(tiltX + turnX + .05 * Math.sin(clock * 1.1), tiltY + turnY + clock * .07, wind * 1.4 + .02 * Math.sin(clock * 3.3) * (1 + 2 * gust));
+    head.rotation.set(tiltX + turnX + .13 * Math.sin(clock * .7), tiltY + turnY + clock * .26, wind * 1.4 + .02 * Math.sin(clock * 3.3) * (1 + 2 * gust));
     stalk.updateMatrixWorld(true);
 
     shared.uPokeOn.value += ((hover && !drag ? 1 : 0) - shared.uPokeOn.value) * ease;

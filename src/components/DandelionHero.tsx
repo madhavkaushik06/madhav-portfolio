@@ -1,17 +1,15 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Mail, MapPin, Mouse, Pause, Play, RotateCcw, Wind } from "lucide-react";
-import { FlipLabel, Faces, reduced } from "./Motion";
+import { FlipLabel, Faces } from "./Motion";
 import type { growDandelion } from "./dandelion";
 
 const KEY = "hero-motion";
-/** A visitor's own choice wins. Otherwise the picture holds still for people who turned animations off. */
+/** Moves for everyone, even with reduced motion set, by the owner's choice. Pause is remembered. */
 function startsPaused() {
   try {
-    const saved = localStorage.getItem(KEY);
-    if (saved) return saved === "off";
-  } catch { /* Private windows may refuse storage. */ }
-  return reduced();
+    return localStorage.getItem(KEY) === "off";
+  } catch { return false; }
 }
 
 export default function DandelionHero({ mailto, intro }: { mailto: string; intro: string }) {
